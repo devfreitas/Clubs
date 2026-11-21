@@ -1,0 +1,531 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+import { useForm, Controller } from 'react-hook-form';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Ionicons } from '@expo/vector-icons';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import { useTheme } from '../../hooks/useTheme';
+import { useAuthStore } from '../../store/authStore';
+import { useClubsStore } from '../../store/clubsStore';
+import { supabase } from '../../lib/supabase';
+import { Typography, Spacing, Radius } from '../../constants/theme';
+import type { ClubsStackParamList } from '../../types';
+import Input from '../../components/ui/Input';
+import Button from '../../components/ui/Button';
+
+const THEME_COLORS = [
+  { name: 'Âmbar', hex: '#C9A84C' },
+  { name: 'Terracota', hex: '#B85D43' },
+  { name: 'Esmeralda', hex: '#3D7A5D' },
+  { name: 'Noturno', hex: '#3D5A80' },
+  { name: 'Borgonha', hex: '#7D3A4B' },
+  { name: 'Café', hex: '#6E503B' },
+];
+
+const SUGGESTED_TYPES = ['Livro', 'Cinema', 'Séries', 'Games', 'Música', 'Livre'];
+
+const schema = z.object({
+  name: z
+    .string()
+    .min(3, 'O nome deve ter no mínimo 3 caracteres')
+    .max(50, 'Máximo de 50 caracteres'),
+  type: z.string().min(2, 'Informe o tipo do clube'),
+  current_material: z.string().optional(),
+  description: z.string().optional(),
+});
+
+type FormData = z.infer<typeof schema>;
+type Props = NativeStackScreenProps<ClubsStackParamList, 'EditClub'>;
+
+export default function EditClubScreen({ route, navigation }: Props) {
+  const { clubId } = route.params;
+  const { colors } = useTheme();
+  const { user } = useAuthStore();
+  const { fetchClubs } = useClubsStore();
+
+  const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [selectedColor, setSelectedColor] = useState(THEME_COLORS[0].hex);
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    watch,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+  });
+
+  const currentType = watch('type');
+
+  useEffect(() => {
+    async function loadClub() {
+      try {
+        const { data: club, error } = await supabase
+          .from('clubs')
+          .select('*')
+          .eq('id', clubId)
+          .single();
+
+        if (error) throw error;
+
+        if (club) {
+          reset({
+            name: club.name,
+            type: club.type || 'Livro',
+            current_material: club.current_material || '',
+            description: club.description || '',
+          });
+          if (club.color) setSelectedColor(club.color);
+        }
+
+        // Verifica papel do usuário
+        if (user) {
+          const { data: member } = await supabase
+            .from('club_members')
+            .select('role')
+            .eq('club_id', clubId)
+            .eq('user_id', user.id)
+            .single();
+
+          setIsAdmin(member?.role === 'admin' || club.created_by === user.id);
+        }
+      } catch (err: any) {
+        console.error('Erro ao carregar dados do clube:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadClub();
+  }, [clubId, user, reset]);
+
+  async function onSubmit(data: FormData) {
+    setServerError(null);
+    try {
+      const { error } = await supabase
+        .from('clubs')
+        .update({
+          name: data.name.trim(),
+          type: data.type.trim(),
+          color: selectedColor,
+          current_material: data.current_material?.trim() || null,
+          description: data.description?.trim() || null,
+        })
+        .eq('id', clubId);
+
+      if (error) throw error;
+      await fetchClubs();
+      navigation.goBack();
+    } catch (err: any) {
+      setServerError(err.message || 'Erro ao atualizar o clube.');
+    }
+  }
+
+  function handleLeaveClub() {
+    Alert.alert(
+      'Sair do Clube',
+      'Tem certeza que deseja sair deste clube? Suas anotações privadas permanecerão salvas.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Sim, sair',
+          style: 'destructive',
+          onPress: async () => {
+            if (!user) return;
+            try {
+              await supabase
+                .from('club_members')
+                .delete()
+                .eq('club_id', clubId)
+                .eq('user_id', user.id);
+
+              await fetchClubs();
+              navigation.navigate('ClubList');
+            } catch {
+              Alert.alert('Erro', 'Não foi possível sair do clube.');
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  function handleDeleteClub() {
+    Alert.alert(
+      'Excluir Clube',
+      'Esta ação é permanente! Todos os encontros, votações e dados deste clube serão excluídos para todos os membros.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Sim, excluir clube',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await supabase.from('clubs').delete().eq('id', clubId);
+              await fetchClubs();
+              navigation.navigate('ClubList');
+            } catch {
+              Alert.alert('Erro', 'Não foi possível excluir o clube.');
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  if (loading) {
+    return (
+      <View
+        style={[
+          styles.centerContainer,
+          { backgroundColor: colors.background },
+        ]}
+      >
+        <ActivityIndicator size="large" color={colors.accent} />
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <Text style={[styles.title, { color: colors.text }]}>
+            Configurações do Clube
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            Atualize as informações, tema e preferências do clube.
+          </Text>
+        </View>
+
+        {isAdmin ? (
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            {/* Nome */}
+            <Controller
+              control={control}
+              name="name"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Nome do clube *"
+                  placeholder="Ex: Clube do Livro da Vila"
+                  returnKeyType="next"
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  value={value}
+                  error={errors.name?.message}
+                />
+              )}
+            />
+
+            {/* Tipo do Clube */}
+            <View style={styles.sectionGap}>
+              <Text
+                style={[
+                  styles.sectionLabel,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Tipo do clube
+              </Text>
+
+              <View style={styles.chipsRow}>
+                {SUGGESTED_TYPES.map((t) => {
+                  const isSelected = currentType === t;
+                  return (
+                    <Pressable
+                      key={t}
+                      onPress={() => setValue('type', t)}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: isSelected
+                            ? `${selectedColor}22`
+                            : colors.surfaceElevated,
+                          borderColor: isSelected
+                            ? selectedColor
+                            : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          {
+                            color: isSelected
+                              ? selectedColor
+                              : colors.textSecondary,
+                            fontFamily: isSelected
+                              ? Typography.fontFamily.bodyBold
+                              : Typography.fontFamily.bodyMedium,
+                          },
+                        ]}
+                      >
+                        {t}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Controller
+                control={control}
+                name="type"
+                render={({ field: { onChange, onBlur, value } }) => (
+                  <Input
+                    placeholder="Ou digite outro tipo"
+                    returnKeyType="next"
+                    onChangeText={onChange}
+                    onBlur={onBlur}
+                    value={value}
+                    error={errors.type?.message}
+                  />
+                )}
+              />
+            </View>
+
+            {/* Seletor de Cores */}
+            <View style={styles.sectionGap}>
+              <Text
+                style={[
+                  styles.sectionLabel,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Identidade visual (cor tema)
+              </Text>
+              <View style={styles.colorsRow}>
+                {THEME_COLORS.map((c) => {
+                  const isSelected = selectedColor === c.hex;
+                  return (
+                    <Pressable
+                      key={c.hex}
+                      onPress={() => setSelectedColor(c.hex)}
+                      style={[
+                        styles.colorCircle,
+                        { backgroundColor: c.hex },
+                        isSelected && {
+                          borderColor: colors.text,
+                          borderWidth: 2.5,
+                          transform: [{ scale: 1.15 }],
+                        },
+                      ]}
+                    >
+                      {isSelected && (
+                        <Ionicons name="checkmark" size={16} color="#FFF" />
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Material Atual */}
+            <Controller
+              control={control}
+              name="current_material"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Tema ou material atual"
+                  placeholder="Ex: Dom Casmurro — Machado de Assis"
+                  returnKeyType="next"
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  value={value}
+                />
+              )}
+            />
+
+            {/* Descrição */}
+            <Controller
+              control={control}
+              name="description"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Descrição ou regras"
+                  placeholder="Ex: Encontros quinzenais aos sábados..."
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                  style={{ height: 80, paddingTop: Spacing.sm }}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  value={value}
+                />
+              )}
+            />
+
+            {serverError && (
+              <View
+                style={[
+                  styles.errorBox,
+                  {
+                    backgroundColor: `${colors.error}18`,
+                    borderColor: `${colors.error}44`,
+                  },
+                ]}
+              >
+                <Text style={[styles.errorText, { color: colors.error }]}>
+                  {serverError}
+                </Text>
+              </View>
+            )}
+
+            <Button
+              label="Salvar Alterações"
+              onPress={() => handleSubmit(onSubmit)()}
+              loading={isSubmitting}
+              style={{ marginTop: Spacing.xs }}
+            />
+          </View>
+        ) : null}
+
+        {/* ── Zona de Ações de Associação / Perigo ── */}
+        <View style={styles.dangerZone}>
+          <Button
+            label="Sair deste Clube"
+            variant="secondary"
+            onPress={handleLeaveClub}
+            leftIcon={
+              <Ionicons
+                name="exit-outline"
+                size={18}
+                color={colors.error}
+              />
+            }
+            style={{ borderColor: `${colors.error}44` }}
+          />
+
+          {isAdmin && (
+            <Button
+              label="Excluir Clube Permanentemente"
+              variant="secondary"
+              onPress={handleDeleteClub}
+              leftIcon={
+                <Ionicons
+                  name="trash-outline"
+                  size={18}
+                  color={colors.error}
+                />
+              }
+              style={{
+                backgroundColor: `${colors.error}15`,
+                borderColor: colors.error,
+              }}
+            />
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  centerContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.xl,
+  },
+  scroll: {
+    padding: Spacing.xl,
+    paddingBottom: Spacing['4xl'],
+    gap: Spacing.lg,
+  },
+  header: {
+    gap: Spacing.xs,
+  },
+  title: {
+    fontSize: Typography.size['3xl'],
+    fontFamily: Typography.fontFamily.display,
+  },
+  subtitle: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.body,
+    lineHeight: Typography.size.sm * 1.5,
+  },
+  card: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    padding: Spacing.xl,
+    gap: Spacing.lg,
+  },
+  sectionGap: {
+    gap: Spacing.xs,
+  },
+  sectionLabel: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodyMedium,
+    letterSpacing: 0.3,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  chip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  chipText: {
+    fontSize: Typography.size.xs,
+  },
+  colorsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.xs,
+  },
+  colorCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorBox: {
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    padding: Spacing.md,
+  },
+  errorText: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.body,
+  },
+  dangerZone: {
+    gap: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+});
