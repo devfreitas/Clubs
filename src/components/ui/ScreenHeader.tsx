@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Platform, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing } from '../../constants/theme';
@@ -32,12 +32,15 @@ export default function ScreenHeader({
 }: ScreenHeaderProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // Fallback no Android caso o inset venha 0 (edge-to-edge sem provider).
+  const topInset =
+    insets.top > 0 ? insets.top : Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0;
 
   return (
     <View
       style={[
         styles.container,
-        { paddingTop: (safeArea ? insets.top : 0) + Spacing.lg },
+        { paddingTop: (safeArea ? topInset : 0) + Spacing.xl },
       ]}
     >
       <View style={styles.textBlock}>
