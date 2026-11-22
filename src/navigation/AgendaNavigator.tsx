@@ -2,7 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { AgendaStackParamList } from '../types';
 import { useTheme } from '../hooks/useTheme';
-import { Typography } from '../constants/theme';
+import { getStackScreenOptions } from './headerOptions';
 
 import AgendaListScreen from '../screens/agenda/AgendaListScreen';
 import EventDetailScreen from '../screens/agenda/EventDetailScreen';
@@ -15,21 +15,12 @@ export default function AgendaNavigator() {
 
   return (
     <Stack.Navigator
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.text,
-        headerTitleStyle: {
-          fontFamily: Typography.fontFamily.displayRegular,
-          fontSize: Typography.size.lg,
-        },
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: colors.background },
-      }}
+      screenOptions={getStackScreenOptions(colors)}
     >
       <Stack.Screen
         name="AgendaList"
         component={AgendaListScreen}
-        options={{ title: 'Agenda' }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="EventDetail"
@@ -39,7 +30,7 @@ export default function AgendaNavigator() {
       <Stack.Screen
         name="MemberProfile"
         component={MemberProfileScreen as any}
-        options={{ title: 'Perfil do Membro' }}
+        options={{ title: 'Perfil' }}
       />
     </Stack.Navigator>
   );

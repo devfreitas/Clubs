@@ -2,7 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ClubsStackParamList } from '../types';
 import { useTheme } from '../hooks/useTheme';
-import { Typography } from '../constants/theme';
+import { getStackScreenOptions } from './headerOptions';
 
 // Screens
 import ClubListScreen from '../screens/clubs/ClubListScreen';
@@ -29,21 +29,12 @@ export default function ClubsNavigator() {
 
   return (
     <Stack.Navigator
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.text,
-        headerTitleStyle: {
-          fontFamily: Typography.fontFamily.displayRegular,
-          fontSize: Typography.size.lg,
-        },
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: colors.background },
-      }}
+      screenOptions={getStackScreenOptions(colors)}
     >
       <Stack.Screen
         name="ClubList"
         component={ClubListScreen}
-        options={{ title: 'Meus Clubes' }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="ClubHub"
@@ -63,7 +54,7 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="EditClub"
         component={EditClubScreen}
-        options={{ title: 'Configurações do Clube' }}
+        options={{ title: 'Configurações' }}
       />
       <Stack.Screen
         name="ClubMembers"
@@ -73,7 +64,7 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="MemberProfile"
         component={MemberProfileScreen}
-        options={{ title: 'Perfil do Membro' }}
+        options={{ title: 'Perfil' }}
       />
       <Stack.Screen
         name="ClubChat"
@@ -83,7 +74,7 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="ClubEventsList"
         component={ClubEventsListScreen}
-        options={{ title: 'Encontros do Clube' }}
+        options={{ title: 'Encontros' }}
       />
       <Stack.Screen
         name="EventDetail"

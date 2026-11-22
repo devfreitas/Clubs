@@ -1,98 +1,56 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
+  Image,
   Pressable,
   Alert,
-  TextInput,
-  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useClubsStore } from '../../store/clubsStore';
-import { supabase } from '../../lib/supabase';
+import { useThemeStore, type ThemePreference } from '../../store/themeStore';
 import { Typography, Spacing, Radius } from '../../constants/theme';
+import type { ClubInterest, ProfileStackParamList } from '../../types';
 import Button from '../../components/ui/Button';
+import Avatar from '../../components/ui/Avatar';
+import ScreenHeader from '../../components/ui/ScreenHeader';
 
-const PREDEFINED_GENRES = [
-  'Ficção Literária',
-  'Filosofia',
-  'História',
-  'Poesia',
-  'Cinema Clássico',
-  'Não-Ficção',
-  'Ficção Científica',
-  'Ensaios',
-  'Biografia',
+const THEME_OPTIONS: {
+  value: ThemePreference;
+  label: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+}[] = [
+  { value: 'system', label: 'Sistema', icon: 'phone-portrait-outline' },
+  { value: 'light', label: 'Claro', icon: 'sunny-outline' },
+  { value: 'dark', label: 'Escuro', icon: 'moon-outline' },
 ];
+
+const INTEREST_ICON: Record<
+  ClubInterest,
+  React.ComponentProps<typeof Ionicons>['name']
+> = {
+  Games: 'game-controller-outline',
+  Livros: 'book-outline',
+  Filmes: 'film-outline',
+};
 
 export default function ProfileScreen() {
   const { colors, isDark } = useTheme();
-  const { user, signOut, setUser } = useAuthStore();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
+  const themePreference = useThemeStore((st) => st.preference);
+  const setThemePreference = useThemeStore((st) => st.setPreference);
+  const { user, signOut } = useAuthStore();
   const { clubs } = useClubsStore();
 
-  const [isEditingBio, setIsEditingBio] = useState(false);
-  const [bioInput, setBioInput] = useState(user?.bio || '');
-  const [selectedGenres, setSelectedGenres] = useState<string[]>(
-    user?.favorite_genres || []
-  );
-  const [savingBio, setSavingBio] = useState(false);
-
-  const getInitials = (name?: string | null) => {
-    if (!name) return 'U';
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    }
-    return parts[0][0].toUpperCase();
-  };
-
-  function toggleGenre(genre: string) {
-    if (selectedGenres.includes(genre)) {
-      setSelectedGenres(selectedGenres.filter((g) => g !== genre));
-    } else {
-      setSelectedGenres([...selectedGenres, genre]);
-    }
-  }
-
-  async function handleSaveBio() {
-    if (!user) return;
-    setSavingBio(true);
-    try {
-      const { error } = await supabase
-        .from('users')
-        .update({
-          bio: bioInput.trim() || null,
-          favorite_genres: selectedGenres,
-        })
-        .eq('id', user.id);
-
-      if (error) {
-        // Se a coluna ainda não existir no Supabase, avisa com elegância
-        Alert.alert(
-          'Perfil Atualizado Localmente',
-          'Sua bio foi salva no aplicativo. Caso queira persistir em nuvem, aplique a migration em supabase/member_profile.sql.'
-        );
-      } else {
-        Alert.alert('Sucesso', 'Seu perfil foi atualizado com sucesso!');
-      }
-
-      setUser({
-        ...user,
-        bio: bioInput.trim() || null,
-        favorite_genres: selectedGenres,
-      });
-      setIsEditingBio(false);
-    } catch (err) {
-      console.error(err);
-      Alert.alert('Erro', 'Não foi possível salvar a apresentação.');
-    } finally {
-      setSavingBio(false);
-    }
-  }
+  const goEdit = () => navigation.navigate('EditProfile');
+  const interests = user?.club_interests ?? [];
 
   function handleSignOut() {
     Alert.alert('Sair da conta', 'Tem certeza que deseja sair do aplicativo?', [
@@ -110,47 +68,83 @@ export default function ProfileScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        {/* ── Cabeçalho do Perfil ── */}
+        <ScreenHeader eyebrow="Sua conta" title="Perfil" />
+
+        {/* ── Cartão de identidade ── */}
         <View
           style={[
             styles.card,
+            styles.heroCard,
             { backgroundColor: colors.surface, borderColor: colors.border },
           ]}
         >
-          <View style={styles.userHeader}>
-            <View
-              style={[
-                styles.avatarCircle,
-                {
-                  backgroundColor: `${colors.accent}20`,
-                  borderColor: colors.accent,
-                },
-              ]}
-            >
-              <Text style={[styles.avatarText, { color: colors.accent }]}>
-                {getInitials(user?.full_name)}
-              </Text>
-            </View>
-
-            <View style={styles.userInfo}>
-              <Text style={[styles.userName, { color: colors.text }]}>
-                {user?.full_name || 'Leitor'}
-              </Text>
-              <Text
-                style={[styles.userEmail, { color: colors.textSecondary }]}
-              >
-                {user?.email}
-              </Text>
-            </View>
+          <View style={[styles.heroBg, { backgroundColor: colors.accentMuted }]}>
+            {user?.background_url ? (
+              <Image
+                source={{ uri: user.background_url }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
+              />
+            ) : null}
           </View>
 
-          {/* Estatística rápida */}
+          <View style={styles.heroBody}>
+            <View style={styles.heroTopRow}>
+              <View
+                style={[styles.heroAvatarRing, { backgroundColor: colors.surface }]}
+              >
+                <Avatar
+                  uri={user?.avatar_url}
+                  name={user?.full_name}
+                  size={84}
+                  borderWidth={2}
+                />
+              </View>
+
+              <Pressable
+                onPress={goEdit}
+                accessibilityRole="button"
+                accessibilityLabel="Editar perfil"
+                style={({ pressed }) => [
+                  styles.editBtn,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Ionicons name="create-outline" size={16} color={colors.text} />
+                <Text style={[styles.editBtnText, { color: colors.text }]}>
+                  Editar perfil
+                </Text>
+              </Pressable>
+            </View>
+
+            <Text style={[styles.userName, { color: colors.text }]}>
+              {user?.full_name || 'Leitor'}
+            </Text>
+            {user?.nickname ? (
+              <Text style={[styles.nickname, { color: colors.accent }]}>
+                @{user.nickname}
+                <Text style={{ color: colors.textSecondary }}>
+                  {'  '}· apelido nos clubes
+                </Text>
+              </Text>
+            ) : null}
+            <Text style={[styles.userEmail, { color: colors.textSecondary }]}>
+              {user?.email}
+            </Text>
+          </View>
+
           <View
             style={[
               styles.statsRow,
               {
                 backgroundColor: colors.surfaceElevated,
                 borderColor: colors.border,
+                marginHorizontal: Spacing.xl,
+                marginBottom: Spacing.xl,
               },
             ]}
           >
@@ -165,7 +159,7 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* ── Apresentação nos Clubes (Bio & Interesses) ── */}
+        {/* ── Sobre mim ── */}
         <View
           style={[
             styles.card,
@@ -176,155 +170,51 @@ export default function ProfileScreen() {
             <View style={styles.sectionTitleWithIcon}>
               <Ionicons name="sparkles-outline" size={18} color={colors.accent} />
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Apresentação nos Clubes
+                Sobre mim
               </Text>
             </View>
-
-            {!isEditingBio && (
-              <Pressable
-                onPress={() => setIsEditingBio(true)}
-                style={({ pressed }) => [
-                  styles.editBioBtn,
-                  { opacity: pressed ? 0.75 : 1 },
-                ]}
-                hitSlop={8}
-              >
-                <Ionicons name="pencil-outline" size={14} color={colors.accent} />
-                <Text style={[styles.editBioBtnText, { color: colors.accent }]}>
-                  Editar
-                </Text>
-              </Pressable>
-            )}
           </View>
 
-          {isEditingBio ? (
-            <View style={styles.editBioForm}>
-              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-                Sua biografia literária ou interesses pessoais:
-              </Text>
-              <TextInput
-                placeholder="Ex: Leitor de clássicos e ficção científica. Gosto de debater Machado, Orwell e cinema europeu."
-                placeholderTextColor={colors.textDisabled}
-                value={bioInput}
-                onChangeText={setBioInput}
-                multiline
-                maxLength={300}
-                style={[
-                  styles.bioInput,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                    color: colors.text,
-                  },
-                ]}
-              />
-
-              <Text
-                style={[
-                  styles.inputLabel,
-                  { color: colors.textSecondary, marginTop: Spacing.sm },
-                ]}
-              >
-                Gêneros e temas de maior afinidade:
-              </Text>
-              <View style={styles.genreChipsWrap}>
-                {PREDEFINED_GENRES.map((g) => {
-                  const selected = selectedGenres.includes(g);
-                  return (
-                    <Pressable
-                      key={g}
-                      onPress={() => toggleGenre(g)}
-                      style={[
-                        styles.genreChip,
-                        selected
-                          ? {
-                              backgroundColor: `${colors.accent}25`,
-                              borderColor: colors.accent,
-                            }
-                          : {
-                              backgroundColor: colors.surfaceElevated,
-                              borderColor: colors.border,
-                            },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.genreChipText,
-                          {
-                            color: selected ? colors.accent : colors.textSecondary,
-                          },
-                        ]}
-                      >
-                        {selected ? `✓ ${g}` : g}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <View style={styles.editBioActionsRow}>
-                <Pressable
-                  onPress={() => {
-                    setBioInput(user?.bio || '');
-                    setSelectedGenres(user?.favorite_genres || []);
-                    setIsEditingBio(false);
-                  }}
-                  style={styles.cancelBtn}
-                  hitSlop={8}
-                >
-                  <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>
-                    Cancelar
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={handleSaveBio}
-                  disabled={savingBio}
-                  style={[styles.saveBtn, { backgroundColor: colors.accent }]}
-                  hitSlop={8}
-                >
-                  {savingBio ? (
-                    <ActivityIndicator size="small" color="#0F0D0B" />
-                  ) : (
-                    <Text style={styles.saveBtnText}>Salvar Apresentação</Text>
-                  )}
-                </Pressable>
-              </View>
-            </View>
+          {user?.bio ? (
+            <Text style={[styles.bioPreviewText, { color: colors.text }]}>
+              {user.bio}
+            </Text>
           ) : (
-            <View style={styles.bioPreviewBox}>
-              {user?.bio ? (
-                <Text style={[styles.bioPreviewText, { color: colors.text }]}>
-                  "{user.bio}"
+            <Pressable onPress={goEdit} hitSlop={6} accessibilityRole="button">
+              <Text style={[styles.emptyBioText, { color: colors.textSecondary }]}>
+                Você ainda não escreveu uma biografia.{' '}
+                <Text style={{ color: colors.accent, fontStyle: 'normal' }}>
+                  Adicionar agora
                 </Text>
-              ) : (
-                <Text style={[styles.emptyBioText, { color: colors.textSecondary }]}>
-                  Nenhuma biografia definida. Adicione para que os outros membros conheçam seus gostos e interesses.
-                </Text>
-              )}
-
-              {user?.favorite_genres && user.favorite_genres.length > 0 && (
-                <View style={styles.previewGenresRow}>
-                  {user.favorite_genres.map((g, idx) => (
-                    <View
-                      key={idx}
-                      style={[
-                        styles.previewGenreTag,
-                        {
-                          backgroundColor: `${colors.accent}15`,
-                          borderColor: `${colors.accent}30`,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.previewGenreText, { color: colors.accent }]}>
-                        {g}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
+              </Text>
+            </Pressable>
           )}
+
+          {interests.length > 0 ? (
+            <View style={styles.interestChips}>
+              {interests.map((interest) => (
+                <View
+                  key={interest}
+                  style={[
+                    styles.interestChip,
+                    {
+                      backgroundColor: colors.accentMuted,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={INTEREST_ICON[interest] ?? 'bookmark-outline'}
+                    size={14}
+                    color={colors.accent}
+                  />
+                  <Text style={[styles.interestChipText, { color: colors.text }]}>
+                    {interest}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
 
         {/* ── Preferências do App ── */}
@@ -338,8 +228,8 @@ export default function ProfileScreen() {
             Preferências
           </Text>
 
-          {/* Modo do Tema */}
-          <View style={styles.settingRow}>
+          {/* Aparência */}
+          <View style={styles.appearanceBlock}>
             <View style={styles.settingLabelWithIcon}>
               <Ionicons
                 name={isDark ? 'moon-outline' : 'sunny-outline'}
@@ -351,14 +241,59 @@ export default function ProfileScreen() {
                   Aparência
                 </Text>
                 <Text
-                  style={[
-                    styles.settingSub,
-                    { color: colors.textSecondary },
-                  ]}
+                  style={[styles.settingSub, { color: colors.textSecondary }]}
                 >
-                  {isDark ? 'Modo Escuro (Editorial)' : 'Modo Claro'}
+                  {themePreference === 'system'
+                    ? `Automático (${isDark ? 'escuro' : 'claro'} agora)`
+                    : themePreference === 'dark'
+                      ? 'Sempre escuro'
+                      : 'Sempre claro'}
                 </Text>
               </View>
+            </View>
+
+            <View
+              accessibilityRole="radiogroup"
+              style={[
+                styles.themeSegment,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              {THEME_OPTIONS.map((opt) => {
+                const selected = themePreference === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => setThemePreference(opt.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`Tema ${opt.label}`}
+                    style={[
+                      styles.themeOption,
+                      selected && { backgroundColor: colors.accent },
+                    ]}
+                  >
+                    <Ionicons
+                      name={opt.icon}
+                      size={16}
+                      color={selected ? colors.onAccent : colors.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.themeOptionText,
+                        {
+                          color: selected ? colors.onAccent : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
 
@@ -408,11 +343,72 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  heroCard: {
+    padding: 0,
+    overflow: 'hidden',
+    gap: 0,
+  },
+  heroBg: {
+    height: 112,
+  },
+  heroBody: {
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing.lg,
+    gap: 2,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: -42,
+    marginBottom: Spacing.md,
+  },
+  heroAvatarRing: {
+    padding: 4,
+    borderRadius: Radius.full,
+  },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    marginBottom: 4,
+  },
+  editBtnText: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+  },
+  nickname: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodyMedium,
+  },
+  interestChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
+  },
+  interestChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    height: 32,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  interestChipText: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodyMedium,
+  },
   container: {
     flex: 1,
   },
   scroll: {
-    padding: Spacing.xl,
+    paddingHorizontal: Spacing.xl,
     paddingBottom: Spacing['4xl'],
     gap: Spacing.lg,
   },
@@ -548,7 +544,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   saveBtnText: {
-    color: '#0F0D0B',
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.bodyBold,
   },
@@ -587,6 +582,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Spacing.xs,
+  },
+  appearanceBlock: {
+    gap: Spacing.md,
+    paddingVertical: Spacing.xs,
+  },
+  themeSegment: {
+    flexDirection: 'row',
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    padding: 3,
+    gap: 3,
+  },
+  themeOption: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    borderRadius: Radius.sm + 2,
+  },
+  themeOptionText: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodySemiBold,
   },
   settingLabelWithIcon: {
     flexDirection: 'row',

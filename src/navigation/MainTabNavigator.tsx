@@ -3,38 +3,43 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import type { MainTabParamList } from '../types';
 import { useTheme } from '../hooks/useTheme';
-import { Typography, Spacing } from '../constants/theme';
+import AppTabBar from './AppTabBar';
 
 // Tab navigators / screens
 import ClubsNavigator from './ClubsNavigator';
 import AgendaNavigator from './AgendaNavigator';
 import NotificationsScreen from '../screens/profile/NotificationsScreen';
-import ProfileScreen from '../screens/profile/ProfileScreen';
+import ProfileNavigator from './ProfileNavigator';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
+
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+function tabIcon(active: IconName, inactive: IconName) {
+  return function TabIcon({
+    focused,
+    color,
+    size,
+  }: {
+    focused: boolean;
+    color: string;
+    size: number;
+  }) {
+    return (
+      <Ionicons name={focused ? active : inactive} size={size} color={color} />
+    );
+  };
+}
 
 export default function MainTabNavigator() {
   const { colors } = useTheme();
 
   return (
     <Tab.Navigator
+      tabBar={(props) => <AppTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          borderTopWidth: 1,
-          paddingBottom: Spacing.sm,
-          paddingTop: Spacing.xs,
-          height: 60,
-        },
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textSecondary,
-        tabBarLabelStyle: {
-          fontFamily: Typography.fontFamily.bodyMedium,
-          fontSize: Typography.size.xs,
-          marginTop: 2,
-        },
+        sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tab.Screen
@@ -42,13 +47,7 @@ export default function MainTabNavigator() {
         component={ClubsNavigator}
         options={{
           title: 'Clubes',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons
-              name={focused ? 'library' : 'library-outline'}
-              size={22}
-              color={color}
-            />
-          ),
+          tabBarIcon: tabIcon('library', 'library-outline'),
         }}
       />
       <Tab.Screen
@@ -56,13 +55,7 @@ export default function MainTabNavigator() {
         component={AgendaNavigator}
         options={{
           title: 'Agenda',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons
-              name={focused ? 'calendar' : 'calendar-outline'}
-              size={22}
-              color={color}
-            />
-          ),
+          tabBarIcon: tabIcon('calendar', 'calendar-outline'),
         }}
       />
       <Tab.Screen
@@ -70,27 +63,15 @@ export default function MainTabNavigator() {
         component={NotificationsScreen}
         options={{
           title: 'Avisos',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons
-              name={focused ? 'notifications' : 'notifications-outline'}
-              size={22}
-              color={color}
-            />
-          ),
+          tabBarIcon: tabIcon('notifications', 'notifications-outline'),
         }}
       />
       <Tab.Screen
         name="Profile"
-        component={ProfileScreen}
+        component={ProfileNavigator}
         options={{
           title: 'Perfil',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons
-              name={focused ? 'person' : 'person-outline'}
-              size={22}
-              color={color}
-            />
-          ),
+          tabBarIcon: tabIcon('person', 'person-outline'),
         }}
       />
     </Tab.Navigator>

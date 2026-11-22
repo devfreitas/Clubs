@@ -17,6 +17,7 @@ import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList } from '../../types';
 import ClubCard from '../../components/clubs/ClubCard';
 import Button from '../../components/ui/Button';
+import ScreenHeader from '../../components/ui/ScreenHeader';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubList'>;
 
@@ -70,7 +71,7 @@ export default function ClubListScreen({ navigation }: Props) {
             variant="primary"
             onPress={() => navigation.navigate('CreateClub')}
             leftIcon={
-              <Ionicons name="add" size={18} color="#0F0D0B" />
+              <Ionicons name="add" size={18} color={colors.onAccent} />
             }
           />
 
@@ -106,52 +107,51 @@ export default function ClubListScreen({ navigation }: Props) {
           />
         }
         ListHeaderComponent={
-          <View style={styles.header}>
-            <View>
-              <Text
-                style={[styles.greeting, { color: colors.textSecondary }]}
-              >
-                Olá, {firstName}
-              </Text>
-              <Text style={[styles.title, { color: colors.text }]}>
-                Meus Clubes
-              </Text>
-            </View>
+          <>
+            <ScreenHeader eyebrow={`Olá, ${firstName}`} title="Meus Clubes" />
 
-            {/* Ações rápidas no cabeçalho */}
-            <View style={styles.headerActions}>
-              <Pressable
-                onPress={() => navigation.navigate('JoinClub')}
-                style={({ pressed }) => [
-                  styles.iconButton,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.8 : 1,
-                  },
-                ]}
-                hitSlop={8}
-                accessibilityLabel="Entrar com código"
-              >
-                <Ionicons name="key-outline" size={18} color={colors.text} />
-              </Pressable>
+            {clubs.length > 0 ? (
+              <View style={styles.actionsRow}>
+                <Pressable
+                  onPress={() => navigation.navigate('CreateClub')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Criar novo clube"
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    {
+                      backgroundColor: colors.accent,
+                      borderColor: colors.accent,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons name="add-circle-outline" size={22} color={colors.onAccent} />
+                  <Text style={[styles.actionText, { color: colors.onAccent }]}>
+                    Novo clube
+                  </Text>
+                </Pressable>
 
-              <Pressable
-                onPress={() => navigation.navigate('CreateClub')}
-                style={({ pressed }) => [
-                  styles.createButton,
-                  {
-                    backgroundColor: colors.accent,
-                    opacity: pressed ? 0.85 : 1,
-                  },
-                ]}
-                accessibilityLabel="Criar novo clube"
-              >
-                <Ionicons name="add" size={20} color="#0F0D0B" />
-                <Text style={styles.createButtonText}>Criar</Text>
-              </Pressable>
-            </View>
-          </View>
+                <Pressable
+                  onPress={() => navigation.navigate('JoinClub')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Entrar num clube com código de convite"
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.accent,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons name="key-outline" size={20} color={colors.accent} />
+                  <Text style={[styles.actionText, { color: colors.text }]}>
+                    Entrar com código
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </>
         }
         renderItem={({ item }) => (
           <ClubCard
@@ -168,40 +168,36 @@ export default function ClubListScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  actionsRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginBottom: Spacing.xl,
+  },
+  actionBtn: {
+    flex: 1,
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+  },
+  actionText: {
+    fontSize: Typography.size.md,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+  },
   container: {
     flex: 1,
   },
   listContent: {
-    padding: Spacing.xl,
+    paddingHorizontal: Spacing.xl,
     paddingBottom: Spacing['4xl'],
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.xl,
-    paddingTop: Spacing.sm,
-  },
-  greeting: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.bodyMedium,
-    textTransform: 'capitalize',
-    letterSpacing: 0.2,
-  },
-  title: {
-    fontSize: Typography.size['3xl'],
-    fontFamily: Typography.fontFamily.display,
-    letterSpacing: -0.5,
-    marginTop: 2,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
   iconButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: Radius.md,
     borderWidth: 1,
     alignItems: 'center',
@@ -211,15 +207,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    height: 40,
+    height: 44,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
     justifyContent: 'center',
   },
   createButtonText: {
-    color: '#0F0D0B',
     fontFamily: Typography.fontFamily.bodySemiBold,
-    fontSize: Typography.size.sm,
+    fontSize: Typography.size.md,
   },
   emptyCard: {
     borderRadius: Radius.xl,

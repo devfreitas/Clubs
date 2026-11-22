@@ -7,22 +7,27 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  Alert,
 } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../hooks/useTheme';
-import { createClub } from '../../lib/api';
+import { createClub, setClubCover } from '../../lib/api';
+import { readableOn } from '../../lib/colorUtils';
 import { useClubsStore } from '../../store/clubsStore';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
+import ClubCoverPicker from '../../components/clubs/ClubCoverPicker';
+import AuthErrorBox from '../../components/auth/AuthErrorBox';
 
-const THEME_COLORS = [
+export const THEME_COLORS = [
   { name: 'Âmbar', hex: '#C9A84C' },
   { name: 'Terracota', hex: '#B85D43' },
   { name: 'Esmeralda', hex: '#3D7A5D' },
@@ -40,7 +45,7 @@ const schema = z.object({
     .max(50, 'Máximo de 50 caracteres'),
   type: z.string().min(2, 'Informe o tipo do clube'),
   current_material: z.string().optional(),
-  description: z.string().optional(),
+  description: z.string().max(400, 'Máximo de 400 caracteres').optional(),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -48,8 +53,10 @@ type Props = NativeStackScreenProps<ClubsStackParamList, 'CreateClub'>;
 
 export default function CreateClubScreen({ navigation }: Props) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { fetchClubs } = useClubsStore();
   const [selectedColor, setSelectedColor] = useState(THEME_COLORS[0].hex);
+  const [coverUri, setCoverUri] = useState<string | null>(null);
   const [customError, setCustomError] = useState<string | null>(null);
 
   const {
@@ -60,12 +67,11 @@ export default function CreateClubScreen({ navigation }: Props) {
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      type: 'Livro',
-    },
+    defaultValues: { type: 'Livro' },
   });
 
   const currentType = watch('type');
+  const description = watch('description') ?? '';
 
   async function onSubmit(data: FormData) {
     setCustomError(null);
@@ -78,206 +84,205 @@ export default function CreateClubScreen({ navigation }: Props) {
         current_material: data.current_material?.trim(),
       });
 
-      // Atualiza a lista em segundo plano
-      await fetchClubs();
+      // A foto é enviada depois: o clube só existe (e a pessoa só vira
+      // organizadora) após o create_club. Se falhar, o clube já está criado.
+      if (coverUri) {
+        try {
+          await setClubCover(newClubId, coverUri);
+        } catch {
+          Alert.alert(
+            'Clube criado',
+            'Não foi possível enviar a foto agora. Você pode adicioná-la depois em Configurações do clube.'
+          );
+        }
+      }
 
-      // Substitui a rota atual para ir direto ao hub do novo clube
+      await fetchClubs();
       navigation.replace('ClubHub', { clubId: newClubId });
     } catch (err: any) {
       setCustomError(err.message || 'Erro ao criar o clube. Tente novamente.');
     }
   }
 
+  const submit = () => {
+    void handleSubmit(onSubmit)();
+  };
+
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            Novo Clube
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Crie um espaço sob medida para reunir seu grupo e marcar os encontros.
-          </Text>
-        </View>
+        <Text style={[styles.intro, { color: colors.textSecondary }]}>
+          Crie um espaço sob medida para reunir seu grupo e marcar os encontros.
+        </Text>
 
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          {/* Nome */}
-          <Controller
-            control={control}
-            name="name"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <Input
-                label="Nome do clube *"
-                placeholder="Ex: Clube do Livro da Vila"
-                autoCapitalize="words"
-                returnKeyType="next"
-                onChangeText={onChange}
-                onBlur={onBlur}
-                value={value}
-                error={errors.name?.message}
-              />
-            )}
-          />
+        <ClubCoverPicker uri={coverUri} onChange={setCoverUri} color={selectedColor} />
 
-          {/* Tipo do Clube (Chips + Input) */}
-          <View style={styles.sectionGap}>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-              Tipo do clube
-            </Text>
-
-            <View style={styles.chipsRow}>
-              {SUGGESTED_TYPES.map((t) => {
-                const isSelected = currentType === t;
-                return (
-                  <Pressable
-                    key={t}
-                    onPress={() => setValue('type', t)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: isSelected
-                          ? `${selectedColor}22`
-                          : colors.surfaceElevated,
-                        borderColor: isSelected ? selectedColor : colors.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        {
-                          color: isSelected ? selectedColor : colors.textSecondary,
-                          fontFamily: isSelected
-                            ? Typography.fontFamily.bodyBold
-                            : Typography.fontFamily.bodyMedium,
-                        },
-                      ]}
-                    >
-                      {t}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Controller
-              control={control}
-              name="type"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <Input
-                  placeholder="Ou digite um tipo personalizado"
-                  returnKeyType="next"
-                  onChangeText={onChange}
-                  onBlur={onBlur}
-                  value={value}
-                  error={errors.type?.message}
-                />
-              )}
+        {/* ── Nome ── */}
+        <Controller
+          control={control}
+          name="name"
+          render={({ field: { onChange, onBlur, value } }) => (
+            <Input
+              label="Nome do clube"
+              placeholder="Ex: Clube do Livro da Vila"
+              autoCapitalize="words"
+              returnKeyType="next"
+              maxLength={50}
+              onChangeText={onChange}
+              onBlur={onBlur}
+              value={value}
+              error={errors.name?.message}
             />
-          </View>
+          )}
+        />
 
-          {/* Seletor de Cores */}
-          <View style={styles.sectionGap}>
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-              Identidade visual (cor tema)
-            </Text>
-            <View style={styles.colorsRow}>
-              {THEME_COLORS.map((c) => {
-                const isSelected = selectedColor === c.hex;
-                return (
-                  <Pressable
-                    key={c.hex}
-                    onPress={() => setSelectedColor(c.hex)}
+        {/* ── Tipo ── */}
+        <View style={styles.group}>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+            Tipo do clube
+          </Text>
+          <View style={styles.chipsRow}>
+            {SUGGESTED_TYPES.map((t) => {
+              const isSelected = currentType === t;
+              return (
+                <Pressable
+                  key={t}
+                  onPress={() => setValue('type', t, { shouldValidate: true })}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: isSelected
+                        ? `${selectedColor}26`
+                        : colors.surfaceElevated,
+                      borderColor: isSelected ? selectedColor : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.colorCircle,
-                      { backgroundColor: c.hex },
-                      isSelected && {
-                        borderColor: colors.text,
-                        borderWidth: 2.5,
-                        transform: [{ scale: 1.15 }],
+                      styles.chipText,
+                      {
+                        color: isSelected ? colors.text : colors.textSecondary,
+                        fontFamily: isSelected
+                          ? Typography.fontFamily.bodySemiBold
+                          : Typography.fontFamily.bodyMedium,
                       },
                     ]}
                   >
-                    {isSelected && (
-                      <Ionicons name="checkmark" size={16} color="#FFF" />
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
+                    {t}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
 
-          {/* Material Atual Inicial */}
           <Controller
             control={control}
-            name="current_material"
+            name="type"
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
-                label="Tema ou material inicial (opcional)"
-                placeholder="Ex: Dom Casmurro — Machado de Assis"
+                placeholder="Ou digite um tipo personalizado"
                 returnKeyType="next"
                 onChangeText={onChange}
                 onBlur={onBlur}
                 value={value}
+                error={errors.type?.message}
               />
             )}
-          />
-
-          {/* Descrição */}
-          <Controller
-            control={control}
-            name="description"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <Input
-                label="Descrição ou regras (opcional)"
-                placeholder="Ex: Encontros quinzenais aos sábados para discutir capítulos."
-                multiline
-                numberOfLines={3}
-                textAlignVertical="top"
-                style={{ height: 80, paddingTop: Spacing.sm }}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                value={value}
-              />
-            )}
-          />
-
-          {customError && (
-            <View
-              style={[
-                styles.errorBox,
-                {
-                  backgroundColor: `${colors.error}18`,
-                  borderColor: `${colors.error}44`,
-                },
-              ]}
-            >
-              <Text style={[styles.errorText, { color: colors.error }]}>
-                {customError}
-              </Text>
-            </View>
-          )}
-
-          <Button
-            label="Criar Clube"
-            onPress={() => handleSubmit(onSubmit)()}
-            loading={isSubmitting}
-            style={styles.submitBtn}
           />
         </View>
+
+        {/* ── Cor ── */}
+        <View style={styles.group}>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+            Cor do clube
+          </Text>
+          <View style={styles.colorsRow}>
+            {THEME_COLORS.map((c) => {
+              const isSelected = selectedColor === c.hex;
+              return (
+                <Pressable
+                  key={c.hex}
+                  onPress={() => setSelectedColor(c.hex)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={c.name}
+                  hitSlop={4}
+                  style={[
+                    styles.colorCircle,
+                    { backgroundColor: c.hex },
+                    isSelected && { borderColor: colors.text, borderWidth: 3 },
+                  ]}
+                >
+                  {isSelected ? (
+                    <Ionicons name="checkmark" size={20} color={readableOn(c.hex)} />
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* ── Material inicial ── */}
+        <Controller
+          control={control}
+          name="current_material"
+          render={({ field: { onChange, onBlur, value } }) => (
+            <Input
+              label="Tema ou material inicial (opcional)"
+              placeholder="Ex: Dom Casmurro — Machado de Assis"
+              icon="bookmark-outline"
+              returnKeyType="next"
+              onChangeText={onChange}
+              onBlur={onBlur}
+              value={value}
+            />
+          )}
+        />
+
+        {/* ── Descrição ── */}
+        <Controller
+          control={control}
+          name="description"
+          render={({ field: { onChange, onBlur, value } }) => (
+            <Input
+              label="Descrição ou regras (opcional)"
+              placeholder="Ex: Encontros quinzenais aos sábados para discutir capítulos."
+              multiline
+              maxLength={400}
+              onChangeText={onChange}
+              onBlur={onBlur}
+              value={value}
+              error={errors.description?.message}
+              hint={`${description.length}/400`}
+            />
+          )}
+        />
+
+        {customError ? <AuthErrorBox message={customError} /> : null}
       </ScrollView>
+
+      <View
+        style={[
+          styles.footer,
+          {
+            backgroundColor: colors.background,
+            borderTopColor: colors.border,
+            paddingBottom: Math.max(insets.bottom, Spacing.md),
+          },
+        ]}
+      >
+        <Button label="Criar clube" onPress={submit} loading={isSubmitting} size="lg" />
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -285,29 +290,17 @@ export default function CreateClubScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   scroll: {
     padding: Spacing.xl,
-    paddingBottom: Spacing['4xl'],
-    gap: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing['3xl'],
+    gap: Spacing.xl,
   },
-  header: {
-    gap: Spacing.xs,
-  },
-  title: {
-    fontSize: Typography.size['3xl'],
-    fontFamily: Typography.fontFamily.display,
-  },
-  subtitle: {
-    fontSize: Typography.size.sm,
+  intro: {
+    fontSize: Typography.size.md,
     fontFamily: Typography.fontFamily.body,
-    lineHeight: Typography.size.sm * 1.5,
+    lineHeight: Typography.size.md * 1.5,
   },
-  card: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.xl,
-    gap: Spacing.lg,
-  },
-  sectionGap: {
-    gap: Spacing.xs,
+  group: {
+    gap: Spacing.sm,
   },
   sectionLabel: {
     fontSize: Typography.size.sm,
@@ -318,39 +311,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.sm,
-    marginBottom: Spacing.xs,
   },
   chip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 7,
+    minHeight: 44,
+    paddingHorizontal: Spacing.lg,
+    justifyContent: 'center',
     borderRadius: Radius.full,
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   chipText: {
-    fontSize: Typography.size.xs,
+    fontSize: Typography.size.md,
   },
   colorsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: Spacing.xs,
   },
   colorCircle: {
-    width: 40,
-    height: 40,
+    width: 46,
+    height: 46,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: 'transparent',
   },
-  errorBox: {
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    padding: Spacing.md,
-  },
-  errorText: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.body,
-  },
-  submitBtn: {
-    marginTop: Spacing.xs,
+  footer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

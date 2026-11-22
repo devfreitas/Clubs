@@ -41,7 +41,7 @@ export default function Button({
   }[variant];
 
   const textColor = {
-    primary: '#0F0D0B',
+    primary: colors.onAccent,
     secondary: colors.text,
     ghost: colors.accent,
   }[variant];

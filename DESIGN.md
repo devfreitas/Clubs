@@ -1,18 +1,29 @@
 ---
-name: Clubes
+name: Cenaculum
 description: App mobile para gerenciamento íntimo de clubes temáticos
 colors:
-  primary: "#C9A84C"
-  primary-muted: "rgba(201, 168, 76, 0.15)"
-  background: "#0F0D0B"
-  surface: "#1A1714"
-  surface-elevated: "#231F1B"
-  border: "#2C2825"
-  text: "#F2EDE7"
-  text-secondary: "#9B9188"
-  text-disabled: "#5A5450"
-  error: "#A84C4C"
-  success: "#4CA86B"
+  # Tema claro (sálvia + creme)
+  light-background: "#F4F1EA"
+  light-surface: "#D9DED6"
+  light-surface-elevated: "#F4F1EA"
+  light-border: "#B7C2B3"
+  light-accent: "#4E5A52"
+  light-on-accent: "#F4F1EA"
+  light-text: "#262D28"
+  light-text-secondary: "#4E5A52"
+  light-text-disabled: "#7D8A7A"
+  # Tema escuro (taupe quente)
+  dark-background: "#2F2C2A"
+  dark-surface: "#383431"
+  dark-surface-elevated: "#423D39"
+  dark-border: "#4F4742"
+  dark-accent: "#C8BBAF"
+  dark-on-accent: "#2F2C2A"
+  dark-text: "#E7DED6"
+  dark-text-secondary: "#A5968A"
+  dark-text-disabled: "#6E625B"
+  error: "#C26A62 (escuro) / #8B2E2E (claro)"
+  success: "#7FB08A (escuro) / #2E6B45 (claro)"
 typography:
   display:
     fontFamily: "Lora_700Bold, serif"
@@ -56,32 +67,32 @@ spacing:
   4xl: "64px"
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "#0F0D0B"
+    backgroundColor: "accent"
+    textColor: "on-accent"
     rounded: "{rounded.md}"
     padding: "0 24px"
     height: "52px"
   button-secondary:
-    backgroundColor: "{colors.surface-elevated}"
-    textColor: "{colors.text}"
+    backgroundColor: "surface-elevated"
+    textColor: "text"
     rounded: "{rounded.md}"
     padding: "0 24px"
     height: "52px"
   input-field:
-    backgroundColor: "{colors.surface-elevated}"
-    textColor: "{colors.text}"
+    backgroundColor: "surface-elevated"
+    textColor: "text"
     rounded: "{rounded.md}"
     padding: "0 16px"
     height: "52px"
 ---
 
-# Design System: Clubes
+# Design System: Cenaculum
 
 ## Overview
 
 **Creative North Star: "A Sociedade Discreta"**
 
-O Clubes é desenhado como um refúgio visual para pequenos círculos de confiança. Em oposição à hiperestimulação das redes sociais e ao cinismo funcional dos softwares corporativos, a interface cultiva uma serenidade quase monástica: ritmo calmo, tons aquecidos de ébano e pergaminho, serifas literárias e toques comedidos de ouro envelhecido.
+O Cenaculum é desenhado como um refúgio visual para pequenos círculos de confiança. Em oposição à hiperestimulação das redes sociais e ao cinismo funcional dos softwares corporativos, a interface cultiva uma serenidade quase monástica: ritmo calmo, tons aquecidos de ébano e pergaminho, serifas literárias e uma paleta de sálvia e creme no claro e de taupe quente no escuro.
 
 A atmosfera evoca o encontro em uma sala de leitura reservada. Cada tela prioriza a clareza do debate, a reverência pelo material em discussão (o livro, o filme, a pauta) e o sentimento de pertencimento íntimo. Não há banners de engajamento forçado, pontuações de vaidade ou notificações ruidosas.
 

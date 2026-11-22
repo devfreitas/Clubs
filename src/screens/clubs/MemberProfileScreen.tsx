@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Pressable,
   Alert,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
@@ -17,8 +18,10 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
+import { USER_PUBLIC_COLUMNS } from '../../lib/userColumns';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, User, ClubRole } from '../../types';
+import Avatar from '../../components/ui/Avatar';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'MemberProfile'>;
 
@@ -85,7 +88,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
       // 2. Dados do perfil do usuário
       const { data: userData } = await supabase
         .from('users')
-        .select('*')
+        .select(USER_PUBLIC_COLUMNS)
         .eq('id', userId)
         .single();
 
@@ -356,20 +359,24 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
             { backgroundColor: colors.surface, borderColor: colors.border },
           ]}
         >
-          <View style={styles.identityHeader}>
-            <View
-              style={[
-                styles.avatarCircle,
-                {
-                  backgroundColor: `${clubColor}20`,
-                  borderColor: clubColor,
-                },
-              ]}
-            >
-              <Text style={[styles.avatarText, { color: clubColor }]}>
-                {memberInitials}
-              </Text>
+          {memberUser?.background_url ? (
+            <View style={styles.memberBg}>
+              <Image
+                source={{ uri: memberUser.background_url }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
+              />
             </View>
+          ) : null}
+
+          <View style={styles.identityHeader}>
+            <Avatar
+              uri={memberUser?.avatar_url}
+              name={memberUser?.full_name}
+              size={68}
+              color={clubColor}
+              borderWidth={2}
+            />
 
             <View style={styles.identityInfo}>
               <View style={styles.nameBadgeRow}>
@@ -455,7 +462,12 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
             </View>
           ) : isMe ? (
             <Pressable
-              onPress={() => navigation.navigate('ClubList')}
+              onPress={() =>
+                navigation
+                  .getParent()
+                  ?.getParent()
+                  ?.navigate('Profile', { screen: 'EditProfile' })
+              }
               style={[
                 styles.emptyBioPrompt,
                 { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
@@ -463,10 +475,29 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
             >
               <Ionicons name="create-outline" size={14} color={colors.accent} />
               <Text style={[styles.emptyBioPromptText, { color: colors.textSecondary }]}>
-                Adicione sua biografia e gostos literários no seu Perfil principal.
+                Adicione sua biografia e seus interesses em Editar perfil.
               </Text>
             </Pressable>
           ) : null}
+
+          {/* Interesses em clubes */}
+          {memberUser?.club_interests && memberUser.club_interests.length > 0 && (
+            <View style={styles.genresRow}>
+              {memberUser.club_interests.map((interest) => (
+                <View
+                  key={interest}
+                  style={[
+                    styles.genreTag,
+                    { backgroundColor: `${clubColor}15`, borderColor: `${clubColor}30` },
+                  ]}
+                >
+                  <Text style={[styles.genreText, { color: clubColor }]}>
+                    {interest}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           {/* Tags de Gêneros / Assuntos favoritos */}
           {memberUser?.favorite_genres && memberUser.favorite_genres.length > 0 && (
@@ -552,14 +583,14 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
             <Ionicons
               name="calendar-outline"
               size={14}
-              color={activeTab === 'encontros' ? '#0F0D0B' : colors.textSecondary}
+              color={activeTab === 'encontros' ? colors.onAccent : colors.textSecondary}
             />
             <Text
               style={[
                 styles.tabBtnText,
                 {
                   color:
-                    activeTab === 'encontros' ? '#0F0D0B' : colors.textSecondary,
+                    activeTab === 'encontros' ? colors.onAccent : colors.textSecondary,
                 },
               ]}
             >
@@ -590,14 +621,14 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
             <Ionicons
               name="chatbubble-ellipses-outline"
               size={14}
-              color={activeTab === 'debates' ? '#0F0D0B' : colors.textSecondary}
+              color={activeTab === 'debates' ? colors.onAccent : colors.textSecondary}
             />
             <Text
               style={[
                 styles.tabBtnText,
                 {
                   color:
-                    activeTab === 'debates' ? '#0F0D0B' : colors.textSecondary,
+                    activeTab === 'debates' ? colors.onAccent : colors.textSecondary,
                 },
               ]}
             >
@@ -628,14 +659,14 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
             <Ionicons
               name="stats-chart-outline"
               size={14}
-              color={activeTab === 'votacoes' ? '#0F0D0B' : colors.textSecondary}
+              color={activeTab === 'votacoes' ? colors.onAccent : colors.textSecondary}
             />
             <Text
               style={[
                 styles.tabBtnText,
                 {
                   color:
-                    activeTab === 'votacoes' ? '#0F0D0B' : colors.textSecondary,
+                    activeTab === 'votacoes' ? colors.onAccent : colors.textSecondary,
                 },
               ]}
             >
@@ -891,8 +922,8 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
           ]}
           hitSlop={8}
         >
-          <Ionicons name="chatbubbles" size={18} color="#0F0D0B" />
-          <Text style={styles.chatCtaText}>
+          <Ionicons name="chatbubbles" size={18} color={colors.onAccent} />
+          <Text style={[styles.chatCtaText, { color: colors.onAccent }]}>
             Abrir Chat do Clube
           </Text>
         </Pressable>
@@ -952,6 +983,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: Spacing.xl,
     gap: Spacing.lg,
+    overflow: 'hidden',
+  },
+  memberBg: {
+    height: 96,
+    marginHorizontal: -Spacing.xl,
+    marginTop: -Spacing.xl,
   },
   identityHeader: {
     flexDirection: 'row',
@@ -1227,7 +1264,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   chatCtaText: {
-    color: '#0F0D0B',
     fontSize: Typography.size.md,
     fontFamily: Typography.fontFamily.bodyBold,
   },

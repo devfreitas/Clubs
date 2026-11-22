@@ -20,10 +20,12 @@ import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useClubsStore } from '../../store/clubsStore';
 import { supabase } from '../../lib/supabase';
+import { setClubCover } from '../../lib/api';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
+import ClubCoverPicker from '../../components/clubs/ClubCoverPicker';
 
 const THEME_COLORS = [
   { name: 'Âmbar', hex: '#C9A84C' },
@@ -59,6 +61,8 @@ export default function EditClubScreen({ route, navigation }: Props) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [selectedColor, setSelectedColor] = useState(THEME_COLORS[0].hex);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [coverUri, setCoverUri] = useState<string | null>(null);
+  const [originalCover, setOriginalCover] = useState<string | null>(null);
 
   const {
     control,
@@ -92,6 +96,8 @@ export default function EditClubScreen({ route, navigation }: Props) {
             description: club.description || '',
           });
           if (club.color) setSelectedColor(club.color);
+          setCoverUri(club.cover_url ?? null);
+          setOriginalCover(club.cover_url ?? null);
         }
 
         // Verifica papel do usuário
@@ -130,6 +136,18 @@ export default function EditClubScreen({ route, navigation }: Props) {
         .eq('id', clubId);
 
       if (error) throw error;
+
+      if (coverUri !== originalCover) {
+        if (coverUri) {
+          await setClubCover(clubId, coverUri);
+        } else {
+          const { error: rmErr } = await supabase
+            .from('clubs')
+            .update({ cover_url: null })
+            .eq('id', clubId);
+          if (rmErr) throw rmErr;
+        }
+      }
       await fetchClubs();
       navigation.goBack();
     } catch (err: any) {
@@ -220,6 +238,10 @@ export default function EditClubScreen({ route, navigation }: Props) {
             Atualize as informações, tema e preferências do clube.
           </Text>
         </View>
+
+        {isAdmin ? (
+          <ClubCoverPicker uri={coverUri} onChange={setCoverUri} color={selectedColor} />
+        ) : null}
 
         {isAdmin ? (
           <View

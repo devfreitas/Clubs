@@ -16,6 +16,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
 import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
+import ScreenHeader from '../../components/ui/ScreenHeader';
 import type { AgendaStackParamList, ClubEvent, RsvpStatus } from '../../types';
 
 interface AgendaEventItem extends ClubEvent {
@@ -147,9 +148,10 @@ export default function AgendaListScreen({ navigation }: Props) {
         }
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.text }]}>
-              Sua Agenda
-            </Text>
+            <ScreenHeader
+              eyebrow="Seus encontros"
+              title="Agenda"
+            />
 
             {/* Abas de Filtro: Próximos vs Passados */}
             <View
@@ -380,17 +382,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    padding: Spacing.xl,
+    paddingHorizontal: Spacing.xl,
     paddingBottom: Spacing['4xl'],
     gap: Spacing.md,
   },
   header: {
     marginBottom: Spacing.lg,
-    gap: Spacing.md,
-  },
-  title: {
-    fontSize: Typography.size['3xl'],
-    fontFamily: Typography.fontFamily.display,
   },
   tabContainer: {
     flexDirection: 'row',

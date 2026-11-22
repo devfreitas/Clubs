@@ -1,4 +1,4 @@
-# Clubes
+# Cenaculum
 
 App mobile para gerenciamento de clubes temáticos (livro, filme, corrida, etc.).
 

@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useState } from 'react';
 import {
   TextInput,
   TextInputProps,
@@ -7,20 +7,79 @@ import {
   StyleSheet,
   Pressable,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
+
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
+  /** Texto de apoio abaixo do campo (some quando há erro). */
+  hint?: string;
+  /** Marca o campo como inválido (borda de erro) sem exibir mensagem. */
+  invalid?: boolean;
+  /** Ícone discreto à esquerda do texto. */
+  icon?: IconName;
+  /** Campo de senha: gerencia sozinho o botão de mostrar/ocultar. */
+  passwordToggle?: boolean;
   rightElement?: React.ReactNode;
 }
 
 // Usamos 'any' aqui porque os tipos internos de TextInput mudam entre versões do RN
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Input = forwardRef<any, InputProps>(
-  ({ label, error, rightElement, style, ...props }, ref) => {
+  (
+    {
+      label,
+      error,
+      hint,
+      invalid,
+      icon,
+      passwordToggle,
+      rightElement,
+      style,
+      onFocus,
+      onBlur,
+      ...props
+    },
+    ref
+  ) => {
     const { colors } = useTheme();
+    const [focused, setFocused] = useState(false);
+    const [revealed, setRevealed] = useState(false);
+
+    const multiline = !!props.multiline;
+    const hasError = !!error || !!invalid;
+    const borderColor = hasError
+      ? colors.error
+      : focused
+        ? colors.accent
+        : colors.border;
+    const iconColor = hasError
+      ? colors.error
+      : focused
+        ? colors.accent
+        : colors.textDisabled;
+
+    const toggle = passwordToggle ? (
+      <Pressable
+        onPress={() => setRevealed((v) => !v)}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel={revealed ? 'Ocultar senha' : 'Mostrar senha'}
+        style={styles.toggle}
+      >
+        <Ionicons
+          name={revealed ? 'eye-off-outline' : 'eye-outline'}
+          size={20}
+          color={colors.textSecondary}
+        />
+      </Pressable>
+    ) : null;
+
+    const right = toggle ?? rightElement;
 
     return (
       <View style={styles.wrapper}>
@@ -33,29 +92,54 @@ const Input = forwardRef<any, InputProps>(
         <View
           style={[
             styles.row,
+            multiline && styles.rowMultiline,
             {
               backgroundColor: colors.surfaceElevated,
-              borderColor: error ? colors.error : colors.border,
+              borderColor,
             },
           ]}
         >
+          {icon ? (
+            <Ionicons
+              name={icon}
+              size={18}
+              color={iconColor}
+              style={styles.icon}
+            />
+          ) : null}
+
           <TextInput
             ref={ref}
             placeholderTextColor={colors.textDisabled}
+            selectionColor={colors.accent}
+            accessibilityLabel={label}
             style={[
               styles.input,
+              multiline && styles.inputMultiline,
               { color: colors.text, fontFamily: Typography.fontFamily.body },
               style,
             ]}
             {...props}
+            secureTextEntry={passwordToggle ? !revealed : props.secureTextEntry}
+            onFocus={(e) => {
+              setFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setFocused(false);
+              onBlur?.(e);
+            }}
           />
-          {rightElement ? (
-            <View style={styles.right}>{rightElement}</View>
-          ) : null}
+
+          {right ? <View style={styles.right}>{right}</View> : null}
         </View>
 
         {error ? (
           <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
+        ) : hint ? (
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>
+            {hint}
+          </Text>
         ) : null}
       </View>
     );
@@ -80,15 +164,40 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: 1,
     paddingHorizontal: Spacing.lg,
-    height: 52,
+    height: 56,
+  },
+  rowMultiline: {
+    height: undefined,
+    minHeight: 120,
+    alignItems: 'flex-start',
+    paddingVertical: Spacing.md,
+  },
+  icon: {
+    marginRight: Spacing.md,
   },
   input: {
     flex: 1,
     fontSize: Typography.size.md,
     height: '100%',
   },
+  inputMultiline: {
+    height: undefined,
+    minHeight: 96,
+    textAlignVertical: 'top',
+  },
+  hint: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.body,
+    lineHeight: Typography.size.xs * 1.5,
+  },
   right: {
     marginLeft: Spacing.sm,
+  },
+  toggle: {
+    minWidth: 28,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   error: {
     fontSize: Typography.size.xs,

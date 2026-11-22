@@ -2,13 +2,21 @@
 
 export interface User {
   id: string;
-  email: string;
+  /** Só preenchido para o usuário logado (vem da sessão de auth). */
+  email?: string;
   full_name: string | null;
+  /** Aparece só no chat dos clubes; não substitui o nome. */
+  nickname?: string | null;
   avatar_url: string | null;
+  background_url?: string | null;
   bio?: string | null;
   favorite_genres?: string[] | null;
+  club_interests?: ClubInterest[] | null;
   created_at: string;
 }
+
+export type ClubInterest = 'Games' | 'Livros' | 'Filmes';
+export const CLUB_INTERESTS: ClubInterest[] = ['Games', 'Livros', 'Filmes'];
 
 // ─── Clubs ───────────────────────────────────────────────────────────────────
 
@@ -137,6 +145,11 @@ export type MainTabParamList = {
   Agenda: undefined;
   Notifications: undefined;
   Profile: undefined;
+};
+
+export type ProfileStackParamList = {
+  ProfileHome: undefined;
+  EditProfile: undefined;
 };
 
 export type ClubsStackParamList = {

@@ -129,7 +129,7 @@ export default function ClubEventsListScreen({ route, navigation }: Props) {
           <Button
             label="Agendar primeiro encontro"
             onPress={() => navigation.navigate('CreateEvent', { clubId })}
-            leftIcon={<Ionicons name="add" size={18} color="#0F0D0B" />}
+            leftIcon={<Ionicons name="add" size={18} color={colors.onAccent} />}
             style={{ width: '100%', marginTop: Spacing.sm }}
           />
         )}
@@ -175,8 +175,8 @@ export default function ClubEventsListScreen({ route, navigation }: Props) {
                   },
                 ]}
               >
-                <Ionicons name="add" size={20} color="#0F0D0B" />
-                <Text style={styles.createBtnText}>Agendar</Text>
+                <Ionicons name="add" size={20} color={colors.onAccent} />
+                <Text style={[styles.createBtnText, { color: colors.onAccent }]}>Agendar</Text>
               </Pressable>
             )}
           </View>
@@ -310,7 +310,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   createBtnText: {
-    color: '#0F0D0B',
     fontFamily: Typography.fontFamily.bodySemiBold,
     fontSize: Typography.size.sm,
   },

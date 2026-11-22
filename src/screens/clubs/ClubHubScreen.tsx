@@ -9,6 +9,7 @@ import {
   Pressable,
   Alert,
   TextInput,
+  Image,
   Platform,
   UIManager,
   LayoutAnimation,
@@ -23,13 +24,16 @@ import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
+import { readableOn } from '../../lib/colorUtils';
 import type {
   ClubsStackParamList,
   ClubWithMeta,
   ClubEvent,
   RsvpStatus,
   Poll,
+  User,
 } from '../../types';
+import Avatar from '../../components/ui/Avatar';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -74,6 +78,10 @@ export default function ClubHubScreen({ route, navigation }: Props) {
   const { user } = useAuthStore();
 
   const [club, setClub] = useState<ClubWithMeta | null>(null);
+  const [memberPreview, setMemberPreview] = useState<
+    { user_id: string; role: string; user?: User }[]
+  >([]);
+  const [lastMessage, setLastMessage] = useState<{ author: string; content: string } | null>(null);
   const [nextEvent, setNextEvent] = useState<ClubEvent | null>(null);
   const [myRsvp, setMyRsvp] = useState<RsvpStatus | null>(null);
   const [activePoll, setActivePoll] = useState<Poll | null>(null);
@@ -110,7 +118,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
         .from('clubs')
         .select(`
           *,
-          club_members (role, user_id),
+          club_members (role, user_id, user:users (id, full_name, avatar_url)),
           member_count:club_members(count)
         `)
         .eq('id', clubId)
@@ -140,6 +148,12 @@ export default function ClubHubScreen({ route, navigation }: Props) {
         my_role: myMembership?.role ?? 'member',
       };
       setClub(formattedClub);
+      setMemberPreview(
+        // organizadores primeiro, depois o resto
+        [...(clubData.club_members ?? [])].sort((a: any, b: any) =>
+          a.role === b.role ? 0 : a.role === 'admin' ? -1 : 1
+        )
+      );
       setMaterialInput(clubData.current_material || '');
 
       // 2. Próximo evento futuro
@@ -169,6 +183,25 @@ export default function ClubHubScreen({ route, navigation }: Props) {
       } else {
         setNextEvent(null);
         setMyRsvp(null);
+      }
+
+      // 2b. Última mensagem do chat (prévia no cartão de chat)
+      const { data: lastMsg } = await supabase
+        .from('messages')
+        .select('content, author:users (full_name, nickname)')
+        .eq('club_id', clubId)
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      if (lastMsg && lastMsg.length > 0) {
+        const m: any = lastMsg[0];
+        const a = Array.isArray(m.author) ? m.author[0] : m.author;
+        setLastMessage({
+          author: (a?.nickname?.trim() || a?.full_name || 'Membro').split(' ')[0],
+          content: m.content,
+        });
+      } else {
+        setLastMessage(null);
       }
 
       // 3. Votação ativa
@@ -309,7 +342,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             accessibilityRole="button"
             accessibilityLabel="Tentar carregar os dados novamente"
           >
-            <Text style={styles.retryBtnText}>Tentar novamente</Text>
+            <Text style={[styles.retryBtnText, { color: colors.onAccent }]}>Tentar novamente</Text>
           </Pressable>
         </View>
       );
@@ -347,7 +380,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           accessibilityRole="button"
           accessibilityLabel="Voltar para a lista de clubes"
         >
-          <Text style={[styles.retryBtnText, { color: colors.text }]}>
+          <Text style={[styles.retryBtnText, { color: colors.onAccent }, { color: colors.text }]}>
             Voltar
           </Text>
         </Pressable>
@@ -382,6 +415,13 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           ]}
         >
           {/* Top strip com cor personalizada */}
+          {club.cover_url ? (
+            <Image
+              source={{ uri: club.cover_url }}
+              style={styles.bannerCover}
+              resizeMode="cover"
+            />
+          ) : null}
           <View
             style={[styles.bannerHeaderColor, { backgroundColor: clubColor }]}
           />
@@ -493,59 +533,121 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 </Text>
               </Pressable>
 
-              <Pressable
-                onPress={() =>
-                  navigation.navigate('ClubMembers', { clubId: club.id })
-                }
-                style={({ pressed }) => [
-                  styles.membersButton,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="people-outline"
-                  size={14}
-                  color={colors.textSecondary}
-                />
-                <Text
-                  style={[styles.membersText, { color: colors.textSecondary }]}
-                >
-                  {club.member_count}{' '}
-                  {club.member_count === 1 ? 'membro' : 'membros'}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() =>
-                  navigation.navigate('ClubChat', { clubId: club.id })
-                }
-                style={({ pressed }) => [
-                  styles.chatBtnBadge,
-                  {
-                    backgroundColor: `${clubColor}18`,
-                    borderColor: `${clubColor}40`,
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="chatbubbles"
-                  size={14}
-                  color={clubColor}
-                />
-                <Text
-                  style={[styles.chatBtnBadgeText, { color: clubColor }]}
-                >
-                  Chat
-                </Text>
-              </Pressable>
             </View>
           </View>
         </View>
+
+        {/* ── Chat do clube: entrada principal ── */}
+        <Pressable
+          onPress={() => navigation.navigate('ClubChat', { clubId: club.id })}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir o chat do clube"
+          style={({ pressed }) => [
+            styles.chatCard,
+            { backgroundColor: clubColor, opacity: pressed ? 0.92 : 1 },
+          ]}
+        >
+          <View
+            style={[
+              styles.chatCardIcon,
+              { backgroundColor: `${readableOn(clubColor)}22` },
+            ]}
+          >
+            <Ionicons name="chatbubbles" size={28} color={readableOn(clubColor)} />
+          </View>
+          <View style={styles.chatCardText}>
+            <Text style={[styles.chatCardTitle, { color: readableOn(clubColor) }]}>
+              Chat do clube
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[styles.chatCardSub, { color: readableOn(clubColor) }]}
+            >
+              {lastMessage
+                ? `${lastMessage.author}: ${lastMessage.content}`
+                : 'Comece a conversa com o grupo'}
+            </Text>
+          </View>
+          <Ionicons name="arrow-forward" size={22} color={readableOn(clubColor)} />
+        </Pressable>
+
+        {/* ── Membros: entrada principal para a lista de participantes ── */}
+        <Pressable
+          onPress={() => navigation.navigate('ClubMembers', { clubId: club.id })}
+          accessibilityRole="button"
+          accessibilityLabel={`Membros do clube, ${club.member_count} ${
+            club.member_count === 1 ? 'participante' : 'participantes'
+          }. Ver todos`}
+          style={({ pressed }) => [
+            styles.membersCard,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <View style={styles.avatarStack}>
+            {memberPreview.slice(0, 3).map((m, i) => (
+              <View
+                key={m.user_id}
+                style={[
+                  styles.stackItem,
+                  {
+                    marginLeft: i === 0 ? 0 : -12,
+                    backgroundColor: colors.surface,
+                    zIndex: 10 - i,
+                  },
+                ]}
+              >
+                <Avatar
+                  uri={m.user?.avatar_url}
+                  name={m.user?.full_name}
+                  size={38}
+                  color={clubColor}
+                />
+              </View>
+            ))}
+            {club.member_count > 3 ? (
+              <View
+                style={[
+                  styles.stackItem,
+                  styles.stackMore,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.surface,
+                  },
+                ]}
+              >
+                <Text style={[styles.stackMoreText, { color: colors.textSecondary }]}>
+                  +{club.member_count - 3}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.membersCardText}>
+            <Text style={[styles.membersCardTitle, { color: colors.text }]}>
+              Membros
+            </Text>
+            <Text
+              style={[styles.membersCardSub, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {club.member_count}{' '}
+              {club.member_count === 1 ? 'membro' : 'membros'}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.membersCardChevron,
+              { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons name="chevron-forward" size={18} color={colors.text} />
+          </View>
+        </Pressable>
 
         {/* ── Material Atual em Foco (Livro, Filme, Tema) ── */}
         <View
@@ -618,9 +720,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                   hitSlop={8}
                 >
                   {savingMaterial ? (
-                    <ActivityIndicator size="small" color="#0F0D0B" />
+                    <ActivityIndicator size="small" color={colors.onAccent} />
                   ) : (
-                    <Text style={styles.saveBtnText}>Salvar</Text>
+                    <Text style={[styles.saveBtnText, { color: colors.onAccent }]}>Salvar</Text>
                   )}
                 </Pressable>
               </View>
@@ -1088,7 +1190,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 />
               </View>
               {activePoll ? (
-                <View style={styles.activePollDotWrap}>
+                <View style={[styles.activePollDotWrap, { backgroundColor: colors.accentMuted }]}>
                   <View style={[styles.activePollDot, { backgroundColor: colors.accent }]} />
                   <Text style={[styles.activePollBadgeText, { color: colors.accent }]}>Ativa</Text>
                 </View>
@@ -1148,7 +1250,6 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   retryBtnText: {
-    color: '#0F0D0B',
     fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodySemiBold,
   },
@@ -1161,6 +1262,38 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     borderWidth: 1,
     overflow: 'hidden',
+  },
+  bannerCover: {
+    width: '100%',
+    height: 150,
+  },
+  chatCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.lg,
+    minHeight: 96,
+    padding: Spacing.xl,
+    borderRadius: Radius.lg,
+  },
+  chatCardIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatCardText: {
+    flex: 1,
+    gap: 2,
+  },
+  chatCardTitle: {
+    fontSize: Typography.size.xl,
+    fontFamily: Typography.fontFamily.display,
+  },
+  chatCardSub: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.body,
+    opacity: 0.85,
   },
   bannerHeaderColor: {
     height: 4,
@@ -1242,18 +1375,54 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.bodyMedium,
   },
-  membersButton: {
+  membersCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.full,
+    gap: Spacing.md,
+    minHeight: 72,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
     borderWidth: 1,
   },
-  membersText: {
+  avatarStack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stackItem: {
+    padding: 2,
+    borderRadius: Radius.full,
+  },
+  stackMore: {
+    width: 42,
+    height: 42,
+    marginLeft: -12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stackMoreText: {
     fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+  },
+  membersCardText: {
+    flex: 1,
+    gap: 2,
+  },
+  membersCardTitle: {
+    fontSize: Typography.size.lg,
+    fontFamily: Typography.fontFamily.display,
+  },
+  membersCardSub: {
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.body,
+  },
+  membersCardChevron: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionCard: {
     borderRadius: Radius.lg,
@@ -1358,7 +1527,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveBtnText: {
-    color: '#0F0D0B',
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.bodyBold,
   },
@@ -1494,7 +1662,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Radius.full,
-    backgroundColor: 'rgba(201, 168, 76, 0.12)',
   },
   activePollDot: {
     width: 6,

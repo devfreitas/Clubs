@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
+import ScreenHeader from '../../components/ui/ScreenHeader';
 
 export default function NotificationsScreen() {
   const { colors } = useTheme();
@@ -10,9 +11,7 @@ export default function NotificationsScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          Avisos & Notificações
-        </Text>
+        <ScreenHeader eyebrow="Seus clubes" title="Avisos" />
 
         {/* Empty state elegante */}
         <View
@@ -53,20 +52,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scroll: {
-    padding: Spacing.xl,
+    paddingHorizontal: Spacing.xl,
     paddingBottom: Spacing['4xl'],
-    gap: Spacing.xl,
-  },
-  title: {
-    fontSize: Typography.size['3xl'],
-    fontFamily: Typography.fontFamily.display,
   },
   emptyCard: {
     borderRadius: Radius.xl,
     borderWidth: 1,
     padding: Spacing['2xl'],
     alignItems: 'center',
-    marginTop: Spacing.lg,
+    marginTop: 0,
   },
   iconCircle: {
     width: 72,

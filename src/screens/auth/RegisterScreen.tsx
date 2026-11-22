@@ -1,15 +1,7 @@
 import React, { useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  TextInput,
-} from 'react-native';
-import { useForm, Controller } from 'react-hook-form';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useForm, Controller, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -17,10 +9,12 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
-import { Typography, Spacing, Radius } from '../../constants/theme';
+import { Typography, Spacing } from '../../constants/theme';
 import type { AuthStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
+import AuthLayout from '../../components/auth/AuthLayout';
+import AuthErrorBox from '../../components/auth/AuthErrorBox';
 
 // ─── Validação ───────────────────────────────────────────────────────────────
 
@@ -47,23 +41,31 @@ type FormData = z.infer<typeof schema>;
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
+// Regras exibidas ao vivo enquanto a pessoa digita a senha
+const PASSWORD_RULES: { label: string; test: (v: string) => boolean }[] = [
+  { label: 'Ao menos 8 caracteres', test: (v) => v.length >= 8 },
+  { label: 'Uma letra maiúscula', test: (v) => /[A-Z]/.test(v) },
+  { label: 'Um número', test: (v) => /[0-9]/.test(v) },
+];
+
 // ─── Componente ──────────────────────────────────────────────────────────────
 
 export default function RegisterScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { initialize } = useAuthStore();
-  const [showPass, setShowPass] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const emailRef = useRef<any>(null);
-  const passRef  = useRef<any>(null);
-  const confRef  = useRef<any>(null);
+  const passRef = useRef<any>(null);
+  const confRef = useRef<any>(null);
 
   const {
     control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
+
+  const passwordValue = useWatch({ control, name: 'password' }) ?? '';
 
   async function onSubmit(data: FormData) {
     setAuthError(null);
@@ -92,215 +94,186 @@ export default function RegisterScreen({ navigation }: Props) {
     await initialize();
   }
 
+  const submit = () => {
+    void handleSubmit(onSubmit)();
+  };
+
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── Logo ── */}
-        <View style={styles.header}>
-          <Text style={[styles.appName, { color: colors.accent }]}>
-            Clubes
-          </Text>
-          <Text style={[styles.tagline, { color: colors.textSecondary }]}>
-            Crie sua conta e comece a explorar
-          </Text>
-        </View>
-
-        {/* ── Card de formulário ── */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <Text style={[styles.cardTitle, { color: colors.text }]}>
-            Criar conta
-          </Text>
-
-          {/* Nome */}
-          <Controller
-            control={control}
-            name="full_name"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <Input
-                label="Nome completo"
-                placeholder="Seu nome"
-                autoCapitalize="words"
-                returnKeyType="next"
-                onSubmitEditing={() => emailRef.current?.focus()}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                value={value}
-                error={errors.full_name?.message}
-              />
-            )}
-          />
-
-          {/* E-mail */}
-          <Controller
-            control={control}
-            name="email"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <Input
-                ref={emailRef}
-                label="E-mail"
-                placeholder="voce@email.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="next"
-                onSubmitEditing={() => passRef.current?.focus()}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                value={value}
-                error={errors.email?.message}
-              />
-            )}
-          />
-
-          {/* Senha */}
-          <Controller
-            control={control}
-            name="password"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <Input
-                ref={passRef}
-                label="Senha"
-                placeholder="••••••••"
-                secureTextEntry={!showPass}
-                autoCapitalize="none"
-                returnKeyType="next"
-                onSubmitEditing={() => confRef.current?.focus()}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                value={value}
-                error={errors.password?.message}
-                rightElement={
-                  <Pressable onPress={() => setShowPass((v) => !v)} hitSlop={8}>
-                    <Text style={{ color: colors.textSecondary, fontSize: Typography.size.sm }}>
-                      {showPass ? 'Ocultar' : 'Ver'}
-                    </Text>
-                  </Pressable>
-                }
-              />
-            )}
-          />
-
-          {/* Confirmar senha */}
-          <Controller
-            control={control}
-            name="confirm_password"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <Input
-                ref={confRef}
-                label="Confirmar senha"
-                placeholder="••••••••"
-                secureTextEntry={!showPass}
-                autoCapitalize="none"
-                returnKeyType="done"
-                onSubmitEditing={() => handleSubmit(onSubmit)()}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                value={value}
-                error={errors.confirm_password?.message}
-              />
-            )}
-          />
-
-          {/* Erro de auth */}
-          {authError ? (
-            <View
-              style={[
-                styles.errorBox,
-                { backgroundColor: `${colors.error}18`, borderColor: `${colors.error}44` },
-              ]}
-            >
-              <Text style={[styles.errorText, { color: colors.error }]}>
-                {authError}
-              </Text>
-            </View>
-          ) : null}
-
-          {/* CTA */}
-          <Button
-            label="Criar conta"
-            onPress={() => handleSubmit(onSubmit)()}
-            loading={isSubmitting}
-            style={styles.cta}
-          />
-
-          <Text style={[styles.terms, { color: colors.textDisabled }]}>
-            Ao criar uma conta você concorda com os nossos Termos de Uso e
-            Política de Privacidade.
-          </Text>
-        </View>
-
-        {/* ── Ir para login ── */}
-        <View style={styles.footer}>
+    <AuthLayout
+      title="Crie sua conta"
+      subtitle="Leva menos de um minuto. Depois é só criar um clube ou entrar com um convite."
+      footer={
+        <>
           <Text style={[styles.footerText, { color: colors.textSecondary }]}>
             Já tem conta?{' '}
           </Text>
-          <Pressable onPress={() => navigation.navigate('Login')}>
+          <Pressable
+            onPress={() => navigation.navigate('Login')}
+            hitSlop={12}
+            accessibilityRole="link"
+            style={styles.footerLink}
+          >
             <Text style={[styles.link, { color: colors.accent }]}>Entrar</Text>
           </Pressable>
+        </>
+      }
+    >
+      <Controller
+        control={control}
+        name="full_name"
+        render={({ field: { onChange, onBlur, value } }) => (
+          <Input
+            label="Nome completo"
+            icon="person-outline"
+            placeholder="Como os outros membros vão te ver"
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            returnKeyType="next"
+            onSubmitEditing={() => emailRef.current?.focus()}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            value={value}
+            error={errors.full_name?.message}
+          />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="email"
+        render={({ field: { onChange, onBlur, value } }) => (
+          <Input
+            ref={emailRef}
+            label="E-mail"
+            icon="mail-outline"
+            placeholder="voce@email.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            onSubmitEditing={() => passRef.current?.focus()}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            value={value}
+            error={errors.email?.message}
+          />
+        )}
+      />
+
+      <View style={styles.passwordGroup}>
+        <Controller
+          control={control}
+          name="password"
+          render={({ field: { onChange, onBlur, value } }) => (
+            <Input
+              ref={passRef}
+              label="Senha"
+              icon="lock-closed-outline"
+              placeholder="Crie uma senha"
+              passwordToggle
+              autoCapitalize="none"
+              autoComplete="new-password"
+              textContentType="newPassword"
+              returnKeyType="next"
+              onSubmitEditing={() => confRef.current?.focus()}
+              onChangeText={onChange}
+              onBlur={onBlur}
+              value={value}
+              // A lista abaixo já explica o que falta; aqui só marcamos a borda.
+              invalid={!!errors.password}
+            />
+          )}
+        />
+
+        <View style={styles.rules}>
+          {PASSWORD_RULES.map((rule) => {
+            const met = rule.test(passwordValue);
+            return (
+              <View key={rule.label} style={styles.ruleRow}>
+                <Ionicons
+                  name={met ? 'checkmark-circle' : 'ellipse-outline'}
+                  size={16}
+                  color={met ? colors.success : colors.textDisabled}
+                />
+                <Text
+                  style={[
+                    styles.ruleText,
+                    { color: met ? colors.text : colors.textSecondary },
+                  ]}
+                >
+                  {rule.label}
+                </Text>
+              </View>
+            );
+          })}
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </View>
+
+      <Controller
+        control={control}
+        name="confirm_password"
+        render={({ field: { onChange, onBlur, value } }) => (
+          <Input
+            ref={confRef}
+            label="Confirmar senha"
+            icon="lock-closed-outline"
+            placeholder="Repita a senha"
+            passwordToggle
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            value={value}
+            error={errors.confirm_password?.message}
+          />
+        )}
+      />
+
+      {authError ? <AuthErrorBox message={authError} /> : null}
+
+      <Button
+        label="Criar conta"
+        onPress={submit}
+        loading={isSubmitting}
+        size="lg"
+        style={styles.cta}
+      />
+
+      <Text style={[styles.terms, { color: colors.textSecondary }]}>
+        Ao criar uma conta você concorda com os nossos Termos de Uso e
+        Política de Privacidade.
+      </Text>
+    </AuthLayout>
   );
 }
 
 // ─── Estilos ─────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: Spacing.xl,
-    gap: Spacing.xl,
+  passwordGroup: {
+    gap: Spacing.sm,
   },
-  header: {
+  rules: {
+    gap: Spacing.xs,
+    paddingLeft: Spacing.xs,
+  },
+  ruleRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingBottom: Spacing.sm,
   },
-  appName: {
-    fontSize: Typography.size['4xl'],
-    fontFamily: Typography.fontFamily.display,
-    letterSpacing: -0.5,
-  },
-  tagline: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.body,
-    textAlign: 'center',
-  },
-  card: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.xl,
-    gap: Spacing.lg,
-  },
-  cardTitle: {
-    fontSize: Typography.size['2xl'],
-    fontFamily: Typography.fontFamily.display,
-    marginBottom: Spacing.xs,
-  },
-  errorBox: {
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    padding: Spacing.md,
-  },
-  errorText: {
+  ruleText: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.body,
   },
   cta: {
-    marginTop: Spacing.xs,
+    marginTop: Spacing.sm,
   },
   terms: {
     fontSize: Typography.size.xs,
@@ -308,17 +281,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: Typography.size.xs * 1.6,
   },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-  },
   footerText: {
-    fontSize: Typography.size.sm,
+    fontSize: Typography.size.md,
     fontFamily: Typography.fontFamily.body,
   },
+  footerLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   link: {
-    fontSize: Typography.size.sm,
+    fontSize: Typography.size.md,
     fontFamily: Typography.fontFamily.bodySemiBold,
   },
 });

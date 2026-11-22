@@ -342,7 +342,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
                               { backgroundColor: colors.accent },
                             ]}
                           >
-                            <Text style={styles.myVoteText}>Seu voto</Text>
+                            <Text style={[styles.myVoteText, { color: colors.onAccent }]}>Seu voto</Text>
                           </View>
                         )}
                       </View>
@@ -595,7 +595,6 @@ const styles = StyleSheet.create({
   myVoteText: {
     fontSize: Typography.size.xs - 2,
     fontFamily: Typography.fontFamily.bodyBold,
-    color: '#0F0D0B',
     textTransform: 'uppercase',
   },
   percentageText: {

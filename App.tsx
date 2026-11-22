@@ -19,6 +19,7 @@ import { useAuthStore } from './src/store/authStore';
 import { ThemeProvider, useTheme } from './src/hooks/useTheme';
 import RootNavigator from './src/navigation/RootNavigator';
 import { supabase } from './src/lib/supabase';
+import { USER_PUBLIC_COLUMNS } from './src/lib/userColumns';
 
 // Mantém o splash visível enquanto as fontes carregam
 SplashScreen.preventAutoHideAsync();
@@ -51,10 +52,12 @@ function AppContent() {
       if (session?.user) {
         const { data: profile } = await supabase
           .from('users')
-          .select('*')
+          .select(USER_PUBLIC_COLUMNS)
           .eq('id', session.user.id)
           .single();
-        setUser(profile ?? null);
+        setUser(
+          profile ? { ...profile, email: session.user.email } : null
+        );
       } else {
         setUser(null);
       }

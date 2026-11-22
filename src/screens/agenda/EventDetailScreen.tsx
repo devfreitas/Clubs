@@ -82,7 +82,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
         .from('rsvps')
         .select(`
           status,
-          user:users (id, full_name, email, avatar_url)
+          user:users (id, full_name, nickname, avatar_url)
         `)
         .eq('event_id', eventId);
 
@@ -359,13 +359,13 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                 <Ionicons
                   name="help-circle"
                   size={18}
-                  color={myRsvp === 'maybe' ? '#0F0D0B' : colors.textSecondary}
+                  color={myRsvp === 'maybe' ? colors.onAccent : colors.textSecondary}
                 />
                 <Text
                   style={[
                     styles.rsvpOptionText,
                     {
-                      color: myRsvp === 'maybe' ? '#0F0D0B' : colors.text,
+                      color: myRsvp === 'maybe' ? colors.onAccent : colors.text,
                     },
                   ]}
                 >
@@ -434,7 +434,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                   ]}
                   hitSlop={6}
                   accessibilityRole="button"
-                  accessibilityLabel={`Ver perfil de ${m.user.full_name || m.user.email}`}
+                  accessibilityLabel={`Ver perfil de ${m.user.full_name || 'Membro'}`}
                 >
                   <Ionicons
                     name="checkmark-circle"
@@ -444,7 +444,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                   <Text
                     style={[styles.memberTagName, { color: colors.text }]}
                   >
-                    {m.user.full_name || m.user.email}
+                    {m.user.full_name || 'Membro'}
                   </Text>
                   <Ionicons
                     name="chevron-forward"
@@ -491,7 +491,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                     ]}
                     hitSlop={6}
                     accessibilityRole="button"
-                    accessibilityLabel={`Ver perfil de ${m.user.full_name || m.user.email}`}
+                    accessibilityLabel={`Ver perfil de ${m.user.full_name || 'Membro'}`}
                   >
                     <Ionicons
                       name="help-circle"
@@ -504,7 +504,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                         { color: colors.textSecondary },
                       ]}
                     >
-                      {m.user.full_name || m.user.email}
+                      {m.user.full_name || 'Membro'}
                     </Text>
                     <Ionicons
                       name="chevron-forward"

@@ -3,7 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
+  SectionList,
+  TextInput,
   RefreshControl,
   ActivityIndicator,
   Pressable,
@@ -20,6 +21,7 @@ import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, ClubMember } from '../../types';
+import Avatar from '../../components/ui/Avatar';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubMembers'>;
 
@@ -35,6 +37,7 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState('');
 
   const loadMembers = useCallback(async () => {
     try {
@@ -58,7 +61,7 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
           user_id,
           role,
           joined_at,
-          user:users (id, email, full_name, avatar_url)
+          user:users (id, full_name, nickname, avatar_url)
         `)
         .eq('club_id', clubId)
         .order('role', { ascending: true }) // 'admin' vem antes de 'member'
@@ -143,14 +146,18 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
     );
   }
 
-  const getInitials = (name?: string | null) => {
-    if (!name) return 'U';
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    }
-    return parts[0][0].toUpperCase();
-  };
+  const normalized = query.trim().toLowerCase();
+  const visible = normalized
+    ? members.filter((m) =>
+        (m.user?.full_name ?? '').toLowerCase().includes(normalized)
+      )
+    : members;
+  const admins = visible.filter((m) => m.role === 'admin');
+  const regulars = visible.filter((m) => m.role !== 'admin');
+  const sections = [
+    { title: 'Organizadores', data: admins },
+    { title: 'Membros', data: regulars },
+  ].filter((sec) => sec.data.length > 0);
 
   if (loading) {
     return (
@@ -167,9 +174,21 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <FlatList
-        data={members}
+      <SectionList
+        sections={sections}
+        stickySectionHeadersEnabled={false}
         keyExtractor={(item) => item.user_id}
+        keyboardShouldPersistTaps="handled"
+        renderSectionHeader={({ section }) => (
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+            {section.title.toUpperCase()} · {section.data.length}
+          </Text>
+        )}
+        ListEmptyComponent={
+          <Text style={[styles.emptySearch, { color: colors.textSecondary }]}>
+            Nenhum membro encontrado para “{query.trim()}”.
+          </Text>
+        }
         contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
@@ -194,19 +213,9 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
               <View style={styles.inviteHeader}>
                 <Ionicons name="key-outline" size={20} color={clubColor} />
                 <Text style={[styles.inviteTitle, { color: colors.text }]}>
-                  Convide amigos para o clube
+                  Convide pessoas para o clube
                 </Text>
               </View>
-
-              <Text
-                style={[
-                  styles.inviteDesc,
-                  { color: colors.textSecondary },
-                ]}
-              >
-                Envie este código para quem você deseja que participe. Ao entrar,
-                a pessoa terá acesso aos encontros e anotações deste clube.
-              </Text>
 
               <View
                 style={[
@@ -236,34 +245,51 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
                   <Ionicons
                     name={copied ? 'checkmark' : 'copy-outline'}
                     size={16}
-                    color="#0F0D0B"
+                    color={colors.onAccent}
                   />
-                  <Text style={styles.copyBtnText}>
+                  <Text style={[styles.copyBtnText, { color: colors.onAccent }]}>
                     {copied ? 'Copiado!' : 'Copiar'}
                   </Text>
                 </Pressable>
               </View>
             </View>
 
-            <View style={styles.membersSectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Participantes ({members.length})
-              </Text>
-              <Text
-                style={[
-                  styles.adminHint,
-                  { color: colors.textSecondary },
-                ]}
-              >
-                Toque para ver o perfil e contribuições
-              </Text>
+            <View
+              style={[
+                styles.searchBox,
+                {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Ionicons name="search-outline" size={18} color={colors.textDisabled} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder={`Buscar entre ${members.length} ${
+                  members.length === 1 ? 'membro' : 'membros'
+                }`}
+                placeholderTextColor={colors.textDisabled}
+                selectionColor={colors.accent}
+                autoCorrect={false}
+                style={[styles.searchInput, { color: colors.text }]}
+                accessibilityLabel="Buscar membros"
+              />
+              {query ? (
+                <Pressable
+                  onPress={() => setQuery('')}
+                  hitSlop={10}
+                  accessibilityLabel="Limpar busca"
+                >
+                  <Ionicons name="close-circle" size={18} color={colors.textDisabled} />
+                </Pressable>
+              ) : null}
             </View>
           </View>
         }
         renderItem={({ item }) => {
-          const isClubAdmin = item.role === 'admin';
           const memberUser = item.user;
-          const initials = getInitials(memberUser?.full_name);
           const isMe = item.user_id === user?.id;
 
           return (
@@ -285,19 +311,12 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel={`Ver perfil de ${memberUser?.full_name || 'membro'}`}
             >
-              <View
-                style={[
-                  styles.avatar,
-                  {
-                    backgroundColor: `${clubColor}22`,
-                    borderColor: `${clubColor}40`,
-                  },
-                ]}
-              >
-                <Text style={[styles.avatarText, { color: clubColor }]}>
-                  {initials}
-                </Text>
-              </View>
+              <Avatar
+                uri={memberUser?.avatar_url}
+                name={memberUser?.full_name}
+                size={48}
+                color={clubColor}
+              />
 
               <View style={styles.memberInfo}>
                 <View style={styles.nameRow}>
@@ -309,21 +328,6 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
                     {isMe ? ' (Você)' : ''}
                   </Text>
 
-                  {isClubAdmin && (
-                    <View
-                      style={[
-                        styles.adminBadge,
-                        {
-                          backgroundColor: `${clubColor}15`,
-                          borderColor: `${clubColor}40`,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.adminText, { color: clubColor }]}>
-                        Organizador
-                      </Text>
-                    </View>
-                  )}
                 </View>
 
                 <Text
@@ -370,6 +374,34 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    height: 48,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+  },
+  searchInput: {
+    flex: 1,
+    height: '100%',
+    fontSize: Typography.size.md,
+    fontFamily: Typography.fontFamily.body,
+  },
+  sectionLabel: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodyBold,
+    letterSpacing: 0.8,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.sm,
+  },
+  emptySearch: {
+    textAlign: 'center',
+    fontSize: Typography.size.md,
+    fontFamily: Typography.fontFamily.body,
+    paddingVertical: Spacing['2xl'],
+  },
   container: {
     flex: 1,
   },
@@ -434,7 +466,6 @@ const styles = StyleSheet.create({
   copyBtnText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.bodySemiBold,
-    color: '#0F0D0B',
   },
   membersSectionHeader: {
     marginTop: Spacing.xs,

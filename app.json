@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Clubes",
+    "name": "Cenaculum",
     "slug": "Clubes",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
@@ -25,7 +25,13 @@
     "plugins": [
       "expo-secure-store",
       "expo-font",
-      "expo-splash-screen"
+      "expo-splash-screen",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Cenaculum precisa acessar suas fotos para você escolher a foto de perfil e a imagem de fundo."
+        }
+      ]
     ]
   }
 }

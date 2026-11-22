@@ -38,7 +38,7 @@ Uma experiência móvel integrada dedicada ao ciclo do encontro: reúne material
 
 ## Brand Commitments
 
-- **Nome:** Clubes
+- **Nome:** Cenaculum
 - **Identidade & Tom:** Tom acolhedor, focado, íntimo e intelectualmente estimulante. Evitar estética corporativa fria ou visual genérico de rede social de consumo rápido.
 - **Idioma:** Português (pt-BR) nativo em todos os fluxos e interfaces.
 

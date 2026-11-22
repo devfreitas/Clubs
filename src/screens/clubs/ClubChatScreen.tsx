@@ -75,7 +75,7 @@ export default function ClubChatScreen({ route, navigation }: Props) {
           user_id,
           content,
           created_at,
-          user:users (id, full_name, avatar_url)
+          user:users (id, full_name, nickname, avatar_url)
         `)
         .eq('club_id', clubId)
         .order('created_at', { ascending: false })
@@ -108,7 +108,7 @@ export default function ClubChatScreen({ route, navigation }: Props) {
           // Busca autor se não veio no payload
           const { data: author } = await supabase
             .from('users')
-            .select('id, full_name, avatar_url')
+            .select('id, full_name, nickname, avatar_url')
             .eq('id', payload.new.user_id)
             .single();
 
@@ -248,7 +248,9 @@ export default function ClubChatScreen({ route, navigation }: Props) {
         }
         renderItem={({ item }) => {
           const isMine = item.user_id === user?.id;
-          const authorName = item.user?.full_name || 'Membro';
+          // O apelido só aparece aqui no chat; em todo o resto vale o nome.
+          const authorName =
+            item.user?.nickname?.trim() || item.user?.full_name || 'Membro';
 
           return (
             <Pressable
@@ -303,7 +305,7 @@ export default function ClubChatScreen({ route, navigation }: Props) {
                 <Text
                   style={[
                     styles.messageText,
-                    { color: isMine ? '#0F0D0B' : colors.text },
+                    { color: isMine ? colors.onAccent : colors.text },
                   ]}
                 >
                   {item.content}
@@ -314,7 +316,7 @@ export default function ClubChatScreen({ route, navigation }: Props) {
                     styles.timeText,
                     {
                       color: isMine
-                        ? 'rgba(15, 13, 11, 0.65)'
+                        ? `${colors.onAccent}A6`
                         : colors.textSecondary,
                     },
                   ]}
@@ -366,12 +368,12 @@ export default function ClubChatScreen({ route, navigation }: Props) {
           ]}
         >
           {sending ? (
-            <ActivityIndicator size="small" color="#0F0D0B" />
+            <ActivityIndicator size="small" color={colors.onAccent} />
           ) : (
             <Ionicons
               name="send"
               size={18}
-              color={inputText.trim() ? '#0F0D0B' : colors.textDisabled}
+              color={inputText.trim() ? colors.onAccent : colors.textDisabled}
             />
           )}
         </Pressable>
