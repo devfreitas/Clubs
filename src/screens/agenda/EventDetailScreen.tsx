@@ -420,7 +420,22 @@ export default function EventDetailScreen({ route, navigation }: Props) {
           {goingMembers.length > 0 ? (
             <View style={styles.membersList}>
               {goingMembers.map((m) => (
-                <View key={m.user.id} style={styles.memberTag}>
+                <Pressable
+                  key={m.user.id}
+                  onPress={() =>
+                    navigation.navigate('MemberProfile', {
+                      clubId,
+                      userId: m.user.id,
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.memberTag,
+                    { opacity: pressed ? 0.75 : 1 },
+                  ]}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver perfil de ${m.user.full_name || m.user.email}`}
+                >
                   <Ionicons
                     name="checkmark-circle"
                     size={14}
@@ -431,7 +446,12 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                   >
                     {m.user.full_name || m.user.email}
                   </Text>
-                </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={12}
+                    color={colors.textDisabled}
+                  />
+                </Pressable>
               ))}
             </View>
           ) : (
@@ -457,7 +477,22 @@ export default function EventDetailScreen({ route, navigation }: Props) {
               </Text>
               <View style={styles.membersList}>
                 {maybeMembers.map((m) => (
-                  <View key={m.user.id} style={styles.memberTag}>
+                  <Pressable
+                    key={m.user.id}
+                    onPress={() =>
+                      navigation.navigate('MemberProfile', {
+                        clubId,
+                        userId: m.user.id,
+                      })
+                    }
+                    style={({ pressed }) => [
+                      styles.memberTag,
+                      { opacity: pressed ? 0.75 : 1 },
+                    ]}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ver perfil de ${m.user.full_name || m.user.email}`}
+                  >
                     <Ionicons
                       name="help-circle"
                       size={14}
@@ -471,7 +506,12 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                     >
                       {m.user.full_name || m.user.email}
                     </Text>
-                  </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={12}
+                      color={colors.textDisabled}
+                    />
+                  </Pressable>
                 ))}
               </View>
             </View>

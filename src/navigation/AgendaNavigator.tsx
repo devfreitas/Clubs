@@ -6,6 +6,7 @@ import { Typography } from '../constants/theme';
 
 import AgendaListScreen from '../screens/agenda/AgendaListScreen';
 import EventDetailScreen from '../screens/agenda/EventDetailScreen';
+import MemberProfileScreen from '../screens/clubs/MemberProfileScreen';
 
 const Stack = createNativeStackNavigator<AgendaStackParamList>();
 
@@ -34,6 +35,11 @@ export default function AgendaNavigator() {
         name="EventDetail"
         component={EventDetailScreen}
         options={{ title: 'Encontro' }}
+      />
+      <Stack.Screen
+        name="MemberProfile"
+        component={MemberProfileScreen as any}
+        options={{ title: 'Perfil do Membro' }}
       />
     </Stack.Navigator>
   );

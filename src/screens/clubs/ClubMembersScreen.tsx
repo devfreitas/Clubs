@@ -23,7 +23,7 @@ import type { ClubsStackParamList, ClubMember } from '../../types';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubMembers'>;
 
-export default function ClubMembersScreen({ route }: Props) {
+export default function ClubMembersScreen({ route, navigation }: Props) {
   const { clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -249,16 +249,14 @@ export default function ClubMembersScreen({ route }: Props) {
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
                 Participantes ({members.length})
               </Text>
-              {isAdmin && (
-                <Text
-                  style={[
-                    styles.adminHint,
-                    { color: colors.textSecondary },
-                  ]}
-                >
-                  Toque em um membro para gerenciar
-                </Text>
-              )}
+              <Text
+                style={[
+                  styles.adminHint,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Toque para ver o perfil e contribuições
+              </Text>
             </View>
           </View>
         }
@@ -270,15 +268,22 @@ export default function ClubMembersScreen({ route }: Props) {
 
           return (
             <Pressable
-              onPress={() => handleMemberActions(item)}
+              onPress={() =>
+                navigation.navigate('MemberProfile', {
+                  clubId,
+                  userId: item.user_id,
+                })
+              }
               style={({ pressed }) => [
                 styles.memberRow,
                 {
                   backgroundColor: colors.surface,
                   borderColor: colors.border,
-                  opacity: pressed && isAdmin && !isMe ? 0.75 : 1,
+                  opacity: pressed ? 0.75 : 1,
                 },
               ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver perfil de ${memberUser?.full_name || 'membro'}`}
             >
               <View
                 style={[
@@ -331,13 +336,31 @@ export default function ClubMembersScreen({ route }: Props) {
                 </Text>
               </View>
 
-              {isAdmin && !isMe && (
-                <Ionicons
-                  name="ellipsis-vertical"
-                  size={18}
-                  color={colors.textSecondary}
-                />
-              )}
+              <View style={styles.rightActionsRow}>
+                {isAdmin && !isMe ? (
+                  <Pressable
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      handleMemberActions(item);
+                    }}
+                    hitSlop={10}
+                    style={styles.moreActionBtn}
+                    accessibilityLabel="Gerenciar permissões do membro"
+                  >
+                    <Ionicons
+                      name="ellipsis-vertical"
+                      size={18}
+                      color={colors.textSecondary}
+                    />
+                  </Pressable>
+                ) : (
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={colors.textDisabled}
+                  />
+                )}
+              </View>
             </Pressable>
           );
         }}
@@ -475,5 +498,16 @@ const styles = StyleSheet.create({
   joinDate: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.body,
+  },
+  rightActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: Spacing.xs,
+  },
+  moreActionBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

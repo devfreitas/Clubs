@@ -11,6 +11,7 @@ import CreateClubScreen from '../screens/clubs/CreateClubScreen';
 import JoinClubScreen from '../screens/clubs/JoinClubScreen';
 import EditClubScreen from '../screens/clubs/EditClubScreen';
 import ClubMembersScreen from '../screens/clubs/ClubMembersScreen';
+import MemberProfileScreen from '../screens/clubs/MemberProfileScreen';
 import ClubChatScreen from '../screens/clubs/ClubChatScreen';
 import EventDetailScreen from '../screens/agenda/EventDetailScreen';
 import CreateEventScreen from '../screens/agenda/CreateEventScreen';
@@ -68,6 +69,11 @@ export default function ClubsNavigator() {
         name="ClubMembers"
         component={ClubMembersScreen}
         options={{ title: 'Membros' }}
+      />
+      <Stack.Screen
+        name="MemberProfile"
+        component={MemberProfileScreen}
+        options={{ title: 'Perfil do Membro' }}
       />
       <Stack.Screen
         name="ClubChat"

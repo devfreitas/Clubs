@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-21T11:58:00Z",
+  "title": "Design System: Clubes",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Ouro Envelhecido",
+        "canonical": "#C9A84C",
+        "tonalRamp": ["#362B10", "#524218", "#745E23", "#9B7E2F", "#C9A84C", "#DCBF6E", "#E8D39A", "#F4E8C7"]
+      },
+      "primary-muted": {
+        "role": "primary",
+        "displayName": "Ouro Suavizado",
+        "canonical": "rgba(201, 168, 76, 0.15)",
+        "tonalRamp": []
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Ébano Quente",
+        "canonical": "#0F0D0B",
+        "tonalRamp": ["#080706", "#0F0D0B", "#181512", "#231F1B", "#3A342E", "#584F47", "#8C8075", "#C8BEB3"]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Superfície Base",
+        "canonical": "#1A1714",
+        "tonalRamp": []
+      },
+      "surface-elevated": {
+        "role": "neutral",
+        "displayName": "Superfície Elevada",
+        "canonical": "#231F1B",
+        "tonalRamp": []
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Borda Orgânica",
+        "canonical": "#2C2825",
+        "tonalRamp": []
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Texto Principal",
+        "canonical": "#F2EDE7",
+        "tonalRamp": []
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Texto Secundário",
+        "canonical": "#9B9188",
+        "tonalRamp": []
+      },
+      "error": {
+        "role": "semantic",
+        "displayName": "Terracota Alerta",
+        "canonical": "#A84C4C",
+        "tonalRamp": []
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Verde Musgo",
+        "canonical": "#4CA86B",
+        "tonalRamp": []
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display Lora",
+        "purpose": "Títulos editoriais e nomes de clubes com peso intelectual e acolhedor."
+      },
+      "headline": {
+        "displayName": "Headline Lora",
+        "purpose": "Títulos de seções principais e material em debate."
+      },
+      "title": {
+        "displayName": "Title Inter",
+        "purpose": "Títulos de cards e cabeçalhos de modais."
+      },
+      "body": {
+        "displayName": "Body Inter",
+        "purpose": "Leitura de textos longos, resenhas, mensagens de chat e notas."
+      },
+      "label": {
+        "displayName": "Label Inter",
+        "purpose": "Rótulos de campos e metadados de apoio."
+      }
+    },
+    "shadows": [
+      {
+        "name": "elevation-sm",
+        "value": "0 1px 3px rgba(0,0,0,0.12)",
+        "purpose": "Elevação tátil mínima."
+      },
+      {
+        "name": "elevation-md",
+        "value": "0 4px 8px rgba(0,0,0,0.18)",
+        "purpose": "Modais flutuantes e menus contextuais."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press-scale",
+        "value": "transform: scale(0.99); opacity: 0.92",
+        "purpose": "Feedback háptico visual em cartões e botões nativos."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "360px"
+      },
+      {
+        "name": "standard",
+        "value": "390px"
+      },
+      {
+        "name": "large",
+        "value": "430px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão Primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação principal em Ouro Envelhecido com texto escuro de alto contraste.",
+      "html": "<button class=\"ds-btn-primary\">ENTRAR NO CLUBE</button>",
+      "css": ".ds-btn-primary { background: #C9A84C; color: #0F0D0B; height: 52px; padding: 0 24px; font-family: sans-serif; font-weight: 600; font-size: 15px; border: none; border-radius: 10px; cursor: pointer; transition: opacity 0.15s, transform 0.15s; } .ds-btn-primary:active { opacity: 0.82; transform: scale(0.99); }"
+    },
+    {
+      "name": "Botão Secundário",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Ação secundária em superfície elevada com contorno delicado.",
+      "html": "<button class=\"ds-btn-secondary\">VER MEMBROS</button>",
+      "css": ".ds-btn-secondary { background: #231F1B; color: #F2EDE7; height: 52px; padding: 0 24px; font-family: sans-serif; font-weight: 600; font-size: 15px; border: 1px solid #2C2825; border-radius: 10px; cursor: pointer; } .ds-btn-secondary:active { opacity: 0.82; }"
+    },
+    {
+      "name": "Campo de Entrada",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Campo de texto com rótulo superior e fundo ligeiramente elevado.",
+      "html": "<div class=\"ds-input-group\"><label class=\"ds-input-label\">NOME DO CLUBE</label><input class=\"ds-input-field\" placeholder=\"Ex: Clube dos Filósofos...\" /></div>",
+      "css": ".ds-input-group { display: flex; flex-direction: column; gap: 4px; font-family: sans-serif; } .ds-input-label { color: #9B9188; font-size: 13px; font-weight: 500; } .ds-input-field { background: #231F1B; color: #F2EDE7; border: 1px solid #2C2825; border-radius: 10px; height: 52px; padding: 0 16px; font-size: 15px; outline: none; } .ds-input-field:focus { border-color: #C9A84C; }"
+    },
+    {
+      "name": "Card de Clube",
+      "kind": "card",
+      "refersTo": "card-club",
+      "description": "Cartão representativo do clube com faixa temática lateral, título serifado e material em pauta.",
+      "html": "<div class=\"ds-club-card\"><div class=\"ds-card-accent\"></div><div class=\"ds-card-body\"><div class=\"ds-card-badge\">LIVRO</div><h3 class=\"ds-card-title\">Círculo de Leitura Machado de Assis</h3><p class=\"ds-card-material\">📖 Dom Casmurro (Cap. 1 ao 15)</p></div></div>",
+      "css": ".ds-club-card { position: relative; background: #1A1714; border: 1px solid #2C2825; border-radius: 16px; overflow: hidden; padding: 16px 16px 16px 22px; font-family: sans-serif; } .ds-card-accent { position: absolute; top: 0; bottom: 0; left: 0; width: 5px; background: #C9A84C; } .ds-card-badge { display: inline-block; background: rgba(201, 168, 76, 0.15); border: 1px solid rgba(201, 168, 76, 0.3); color: #C9A84C; border-radius: 6px; padding: 2px 8px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; margin-bottom: 8px; } .ds-card-title { color: #F2EDE7; font-family: Georgia, serif; font-size: 20px; margin: 0 0 6px 0; font-weight: 700; } .ds-card-material { color: #9B9188; font-size: 13px; margin: 0; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Sociedade Discreta",
+    "overview": "O Clubes é desenhado como um refúgio visual para pequenos círculos de confiança. Em oposição à hiperestimulação das redes sociais e ao cinismo funcional dos softwares corporativos, a interface cultiva uma serenidade quase monástica: ritmo calmo, tons aquecidos de ébano e pergaminho, serifas literárias e toques comedidos de ouro envelhecido.",
+    "keyCharacteristics": [
+      "Atmosfera Aquecida & Monástica: Fundos escuros profundos com temperatura de carvão vegetal no modo escuro e pergaminho linho no modo claro.",
+      "Tipografia Literária & Funcional: Contraste harmonioso entre títulos expressivos em Lora serifada e textos de interface estritamente neutros em Inter.",
+      "Camadas Tonais Sutis: Superfícies que se diferenciam por contrastes orgânicos de cor e bordas finas, sem sombras artificiais pesadas.",
+      "Acento Precioso e Raro: Ouro envelhecido reservado com rigor para ações primárias e estados de foco."
+    ],
+    "rules": [
+      {
+        "name": "The Rarity of Gold Rule",
+        "body": "O acento Ouro Envelhecido nunca ocupa mais de 10% da área visual de qualquer tela. Sua força estética reside exclusivamente na raridade de aparição.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Pure Black Rule",
+        "body": "Fundos escuros jamais utilizam #000000. O fundo deve sempre carregar a calidez do ébano (#0F0D0B) para preservar o caráter acolhedor do clube.",
+        "section": "colors"
+      },
+      {
+        "name": "The Editorial Title Rule",
+        "body": "Todos os substantivos próprios e títulos editoriais (nomes de clubes, materiais de leitura, eventos) usam Lora. Todo texto utilitário, controles de navegação e botões usam Inter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Border-Over-Shadow Rule",
+        "body": "A separação de planos no repouso é sempre alcançada pela alternância de superfícies tonais e bordas de 1px. Sombras nunca são usadas como ornamento estático em cards comuns.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do manter todos os títulos de clubes e obras culturais na fonte Lora e todo o texto operacional na fonte Inter.",
+      "Do reservar o acento Ouro Envelhecido exclusivamente para a ação mais importante da tela ou para indicar o material em debate ativo.",
+      "Do garantir que todo alvo de toque tenha no mínimo 44x44 pt no iOS e 48x48 dp no Android.",
+      "Do usar variações tonais de fundo (#0F0D0B, #1A1714, #231F1B) antes de pensar em adicionar bordas pesadas ou sombras."
+    ],
+    "donts": [
+      "Don't usar ilustrações 3D genéricas, avatares caricatos estilo corporativo SaaS ou gradientes fluorescentes.",
+      "Don't aplicar cantos totalmente arredondados (estilo pílula 9999px) em botões principais retangulares ou cartões.",
+      "Don't utilizar azul elétrico ou cores saturadas de redes sociais; a paleta deve permanecer nos tons de terra, ouro, ébano e pergaminho.",
+      "Don't usar sombras escuras e pesadas que simulem relevo plástico artificial sobre superfícies escuras."
+    ]
+  }
+}

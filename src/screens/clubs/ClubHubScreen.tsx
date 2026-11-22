@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,9 @@ import {
   Pressable,
   Alert,
   TextInput,
+  Platform,
+  UIManager,
+  LayoutAnimation,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -28,6 +31,41 @@ import type {
   Poll,
 } from '../../types';
 
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+function formatSafeEventDate(dateString: string): string {
+  try {
+    const parsed = parseISO(dateString);
+    if (isNaN(parsed.getTime())) return dateString;
+    return format(parsed, "EEEE, d 'de' MMMM 'às' HH:mm", { locale: ptBR });
+  } catch {
+    return dateString;
+  }
+}
+
+function getEventCountdown(dateString: string): string | null {
+  try {
+    const eventTime = parseISO(dateString).getTime();
+    if (isNaN(eventTime)) return null;
+    const eventDate = new Date(eventTime);
+    eventDate.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const diffDays = Math.round(
+      (eventDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    if (diffDays === 0) return 'É hoje!';
+    if (diffDays === 1) return 'Amanhã';
+    if (diffDays > 1 && diffDays <= 7) return `Em ${diffDays} dias`;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubHub'>;
 
 export default function ClubHubScreen({ route, navigation }: Props) {
@@ -42,6 +80,17 @@ export default function ClubHubScreen({ route, navigation }: Props) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [rsvpLoading, setRsvpLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Timer para evitar vazamento de memória do feedback de cópia
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+    };
+  }, []);
 
   // Edição rápida do material atual
   const [isEditingMaterial, setIsEditingMaterial] = useState(false);
@@ -50,6 +99,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
 
   const loadClubData = useCallback(async () => {
     try {
+      setLoadError(null);
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -136,6 +186,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
       }
     } catch (err: any) {
       console.error('Erro ao carregar dados do hub:', err);
+      setLoadError(err?.message || 'Falha ao carregar as informações do clube.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -163,12 +214,14 @@ export default function ClubHubScreen({ route, navigation }: Props) {
     if (!club?.invite_code) return;
     await Clipboard.setStringAsync(club.invite_code);
     setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2500);
+    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+    copyTimeoutRef.current = setTimeout(() => setCopiedCode(false), 2500);
   }
 
   async function handleRsvp(status: RsvpStatus) {
-    if (!nextEvent || !user) return;
+    if (!nextEvent || !user || rsvpLoading) return;
     try {
+      setRsvpLoading(true);
       setMyRsvp(status);
       const { error } = await supabase.from('rsvps').upsert({
         event_id: nextEvent.id,
@@ -180,19 +233,30 @@ export default function ClubHubScreen({ route, navigation }: Props) {
     } catch (err) {
       Alert.alert('Erro', 'Não foi possível confirmar presença.');
       loadClubData();
+    } finally {
+      setRsvpLoading(false);
+    }
+  }
+
+  function toggleEditingMaterial(open: boolean) {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIsEditingMaterial(open);
+    if (!open) {
+      setMaterialInput(club?.current_material || '');
     }
   }
 
   async function handleSaveMaterial() {
     setSavingMaterial(true);
     try {
-      const clean = materialInput.trim();
+      const clean = materialInput.trim().slice(0, 120);
       const { error } = await supabase
         .from('clubs')
         .update({ current_material: clean || null })
         .eq('id', clubId);
 
       if (error) throw error;
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setClub((prev) => (prev ? { ...prev, current_material: clean || null } : null));
       setIsEditingMaterial(false);
     } catch {
@@ -216,6 +280,41 @@ export default function ClubHubScreen({ route, navigation }: Props) {
   }
 
   if (!club) {
+    if (loadError) {
+      return (
+        <View
+          style={[
+            styles.centerContainer,
+            { backgroundColor: colors.background },
+          ]}
+        >
+          <Ionicons
+            name="cloud-offline-outline"
+            size={48}
+            color={colors.textSecondary}
+            style={{ marginBottom: Spacing.sm }}
+          />
+          <Text style={[styles.errorTitle, { color: colors.text }]}>
+            Falha na conexão
+          </Text>
+          <Text style={[styles.errorText, { color: colors.textSecondary }]}>
+            Não foi possível carregar os dados do clube. Verifique sua conexão e tente novamente.
+          </Text>
+          <Pressable
+            onPress={() => {
+              setLoading(true);
+              loadClubData();
+            }}
+            style={[styles.retryBtn, { backgroundColor: colors.accent }]}
+            accessibilityRole="button"
+            accessibilityLabel="Tentar carregar os dados novamente"
+          >
+            <Text style={styles.retryBtnText}>Tentar novamente</Text>
+          </Pressable>
+        </View>
+      );
+    }
+
     return (
       <View
         style={[
@@ -223,9 +322,35 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           { backgroundColor: colors.background },
         ]}
       >
-        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          Clube não encontrado ou você não é membro.
+        <Ionicons
+          name="alert-circle-outline"
+          size={48}
+          color={colors.textSecondary}
+          style={{ marginBottom: Spacing.sm }}
+        />
+        <Text style={[styles.errorTitle, { color: colors.text }]}>
+          Clube não encontrado
         </Text>
+        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
+          Este clube não existe ou seu acesso foi revogado.
+        </Text>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          style={[
+            styles.retryBtn,
+            {
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.border,
+              borderWidth: 1,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Voltar para a lista de clubes"
+        >
+          <Text style={[styles.retryBtnText, { color: colors.text }]}>
+            Voltar
+          </Text>
+        </Pressable>
       </View>
     );
   }
@@ -320,13 +445,19 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               </Pressable>
             </View>
 
-            <Text style={[styles.clubName, { color: colors.text }]}>
+            <Text
+              style={[styles.clubName, { color: colors.text }]}
+              numberOfLines={3}
+              ellipsizeMode="tail"
+            >
               {club.name}
             </Text>
 
             {club.description ? (
               <Text
                 style={[styles.clubDescription, { color: colors.textSecondary }]}
+                numberOfLines={4}
+                ellipsizeMode="tail"
               >
                 {club.description}
               </Text>
@@ -416,58 +547,6 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           </View>
         </View>
 
-        {/* ── Chat do Clube (Destaque) ── */}
-        <Pressable
-          onPress={() =>
-            navigation.navigate('ClubChat', { clubId: club.id })
-          }
-          style={({ pressed }) => [
-            styles.chatHighlightCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              opacity: pressed ? 0.9 : 1,
-            },
-          ]}
-        >
-          <View style={styles.chatHighlightLeft}>
-            <View
-              style={[
-                styles.chatIconWrap,
-                { backgroundColor: `${clubColor}18` },
-              ]}
-            >
-              <Ionicons
-                name="chatbubbles-outline"
-                size={22}
-                color={clubColor}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={[styles.chatHighlightTitle, { color: colors.text }]}
-              >
-                Chat dos Membros
-              </Text>
-              <Text
-                style={[
-                  styles.chatHighlightDesc,
-                  { color: colors.textSecondary },
-                ]}
-                numberOfLines={1}
-              >
-                Converse e troque ideias em tempo real com o grupo
-              </Text>
-            </View>
-          </View>
-
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={colors.textSecondary}
-          />
-        </Pressable>
-
         {/* ── Material Atual em Foco (Livro, Filme, Tema) ── */}
         <View
           style={[
@@ -485,11 +564,13 @@ export default function ClubHubScreen({ route, navigation }: Props) {
 
             {isAdmin && !isEditingMaterial && (
               <Pressable
-                onPress={() => setIsEditingMaterial(true)}
+                onPress={() => toggleEditingMaterial(true)}
                 style={({ pressed }) => [
                   styles.smallActionBtn,
                   { opacity: pressed ? 0.7 : 1 },
                 ]}
+                hitSlop={8}
+                accessibilityLabel="Alterar material atual"
               >
                 <Ionicons name="pencil-outline" size={14} color={clubColor} />
                 <Text style={[styles.smallActionText, { color: clubColor }]}>
@@ -506,6 +587,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 placeholderTextColor={colors.textDisabled}
                 value={materialInput}
                 onChangeText={setMaterialInput}
+                maxLength={120}
+                returnKeyType="done"
+                onSubmitEditing={handleSaveMaterial}
                 style={[
                   styles.materialInput,
                   {
@@ -518,11 +602,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               />
               <View style={styles.materialActions}>
                 <Pressable
-                  onPress={() => {
-                    setIsEditingMaterial(false);
-                    setMaterialInput(club.current_material || '');
-                  }}
+                  onPress={() => toggleEditingMaterial(false)}
                   style={styles.cancelBtn}
+                  hitSlop={8}
                 >
                   <Text style={[styles.cancelText, { color: colors.textSecondary }]}>
                     Cancelar
@@ -533,6 +615,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                   onPress={handleSaveMaterial}
                   disabled={savingMaterial}
                   style={[styles.saveBtn, { backgroundColor: clubColor }]}
+                  hitSlop={8}
                 >
                   {savingMaterial ? (
                     <ActivityIndicator size="small" color="#0F0D0B" />
@@ -552,22 +635,66 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 },
               ]}
             >
+              <View style={styles.materialHeaderRow}>
+                <View
+                  style={[
+                    styles.readingPill,
+                    {
+                      backgroundColor: `${clubColor}15`,
+                      borderColor: `${clubColor}35`,
+                    },
+                  ]}
+                >
+                  <Ionicons name="bookmark" size={10} color={clubColor} />
+                  <Text style={[styles.readingPillText, { color: clubColor }]}>
+                    OBRA EM PAUTA
+                  </Text>
+                </View>
+                <Text style={[styles.readingHint, { color: colors.textSecondary }]}>
+                  Ciclo ativo
+                </Text>
+              </View>
+
               <Text
                 style={[styles.materialTitle, { color: colors.text }]}
-                numberOfLines={2}
+                numberOfLines={3}
+                ellipsizeMode="tail"
               >
-                {club.current_material}
+                "{club.current_material}"
               </Text>
             </View>
           ) : (
-            <Text
+            <View
               style={[
-                styles.emptyMaterialText,
-                { color: colors.textSecondary },
+                styles.emptyContainer,
+                {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.border,
+                },
               ]}
             >
-              Nenhum material definido no momento.
-            </Text>
+              <Ionicons
+                name="book-outline"
+                size={24}
+                color={colors.textDisabled}
+                style={{ marginBottom: 2 }}
+              />
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                Nenhum livro ou obra em debate no momento.
+              </Text>
+              {isAdmin && (
+                <Pressable
+                  onPress={() => toggleEditingMaterial(true)}
+                  style={[styles.emptyActionBtn, { borderColor: clubColor }]}
+                  hitSlop={8}
+                >
+                  <Ionicons name="add" size={14} color={clubColor} />
+                  <Text style={[styles.emptyActionText, { color: clubColor }]}>
+                    Definir obra da vez
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           )}
         </View>
 
@@ -595,6 +722,8 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                   styles.smallActionBtn,
                   { opacity: pressed ? 0.7 : 1 },
                 ]}
+                hitSlop={8}
+                accessibilityLabel="Agendar novo encontro"
               >
                 <Ionicons name="add-circle-outline" size={16} color={clubColor} />
                 <Text style={[styles.smallActionText, { color: clubColor }]}>
@@ -622,9 +751,36 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                   })
                 }
               >
-                <Text style={[styles.eventTitle, { color: colors.text }]}>
-                  {nextEvent.title}
-                </Text>
+                <View style={styles.eventHeaderRow}>
+                  <Text
+                    style={[styles.eventTitle, { color: colors.text }]}
+                    numberOfLines={3}
+                    ellipsizeMode="tail"
+                  >
+                    {nextEvent.title}
+                  </Text>
+                  {getEventCountdown(nextEvent.date) ? (
+                    <View
+                      style={[
+                        styles.countdownBadge,
+                        {
+                          backgroundColor: `${colors.accent}18`,
+                          borderColor: `${colors.accent}40`,
+                        },
+                      ]}
+                    >
+                      <Ionicons name="sparkles" size={11} color={colors.accent} />
+                      <Text
+                        style={[
+                          styles.countdownText,
+                          { color: colors.accent },
+                        ]}
+                      >
+                        {getEventCountdown(nextEvent.date)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
 
                 <View style={styles.eventInfoRow}>
                   <Ionicons
@@ -634,12 +790,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                   />
                   <Text
                     style={[styles.eventInfoText, { color: colors.textSecondary }]}
+                    numberOfLines={1}
                   >
-                    {format(
-                      parseISO(nextEvent.date),
-                      "EEEE, d 'de' MMMM 'às' HH:mm",
-                      { locale: ptBR }
-                    )}
+                    {formatSafeEventDate(nextEvent.date)}
                   </Text>
                 </View>
 
@@ -655,7 +808,8 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                         styles.eventInfoText,
                         { color: colors.textSecondary },
                       ]}
-                      numberOfLines={1}
+                      numberOfLines={2}
+                      ellipsizeMode="tail"
                     >
                       {nextEvent.location}
                     </Text>
@@ -678,7 +832,8 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 <View style={styles.rsvpButtons}>
                   <Pressable
                     onPress={() => handleRsvp('going')}
-                    style={[
+                    disabled={rsvpLoading}
+                    style={({ pressed }) => [
                       styles.rsvpBtn,
                       myRsvp === 'going'
                         ? {
@@ -689,28 +844,87 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                             backgroundColor: colors.surface,
                             borderColor: colors.border,
                           },
+                      { opacity: pressed || rsvpLoading ? 0.75 : 1 },
                     ]}
+                    hitSlop={4}
+                    accessibilityLabel="Confirmar presença: Vou"
                   >
-                    <Ionicons
-                      name="checkmark"
-                      size={14}
-                      color={myRsvp === 'going' ? '#FFF' : colors.text}
-                    />
-                    <Text
-                      style={[
-                        styles.rsvpBtnText,
-                        {
-                          color: myRsvp === 'going' ? '#FFF' : colors.text,
-                        },
-                      ]}
-                    >
-                      Vou
-                    </Text>
+                    {rsvpLoading && myRsvp === 'going' ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <>
+                        <Ionicons
+                          name="checkmark"
+                          size={15}
+                          color={myRsvp === 'going' ? '#FFF' : colors.text}
+                        />
+                        <Text
+                          style={[
+                            styles.rsvpBtnText,
+                            {
+                              color: myRsvp === 'going' ? '#FFF' : colors.text,
+                            },
+                          ]}
+                        >
+                          Vou
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => handleRsvp('maybe')}
+                    disabled={rsvpLoading}
+                    style={({ pressed }) => [
+                      styles.rsvpBtn,
+                      myRsvp === 'maybe'
+                        ? {
+                            backgroundColor: `${colors.accent}25`,
+                            borderColor: colors.accent,
+                          }
+                        : {
+                            backgroundColor: colors.surface,
+                            borderColor: colors.border,
+                          },
+                      { opacity: pressed || rsvpLoading ? 0.75 : 1 },
+                    ]}
+                    hitSlop={4}
+                    accessibilityLabel="Confirmar presença: Talvez"
+                  >
+                    {rsvpLoading && myRsvp === 'maybe' ? (
+                      <ActivityIndicator size="small" color={colors.accent} />
+                    ) : (
+                      <>
+                        <Ionicons
+                          name="help-circle-outline"
+                          size={15}
+                          color={
+                            myRsvp === 'maybe'
+                              ? colors.accent
+                              : colors.textSecondary
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.rsvpBtnText,
+                            {
+                              color:
+                                myRsvp === 'maybe'
+                                  ? colors.accent
+                                  : colors.textSecondary,
+                            },
+                          ]}
+                        >
+                          Talvez
+                        </Text>
+                      </>
+                    )}
                   </Pressable>
 
                   <Pressable
                     onPress={() => handleRsvp('not_going')}
-                    style={[
+                    disabled={rsvpLoading}
+                    style={({ pressed }) => [
                       styles.rsvpBtn,
                       myRsvp === 'not_going'
                         ? {
@@ -721,34 +935,70 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                             backgroundColor: colors.surface,
                             borderColor: colors.border,
                           },
+                      { opacity: pressed || rsvpLoading ? 0.75 : 1 },
                     ]}
+                    hitSlop={4}
+                    accessibilityLabel="Confirmar presença: Não vou"
                   >
-                    <Ionicons
-                      name="close"
-                      size={14}
-                      color={myRsvp === 'not_going' ? '#FFF' : colors.text}
-                    />
-                    <Text
-                      style={[
-                        styles.rsvpBtnText,
-                        {
-                          color: myRsvp === 'not_going' ? '#FFF' : colors.text,
-                        },
-                      ]}
-                    >
-                      Não vou
-                    </Text>
+                    {rsvpLoading && myRsvp === 'not_going' ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <>
+                        <Ionicons
+                          name="close"
+                          size={15}
+                          color={myRsvp === 'not_going' ? '#FFF' : colors.text}
+                        />
+                        <Text
+                          style={[
+                            styles.rsvpBtnText,
+                            {
+                              color:
+                                myRsvp === 'not_going' ? '#FFF' : colors.text,
+                            },
+                          ]}
+                        >
+                          Não vou
+                        </Text>
+                      </>
+                    )}
                   </Pressable>
                 </View>
               </View>
             </View>
           ) : (
-            <View style={styles.emptyEventBox}>
-              <Text
-                style={[styles.emptyEventText, { color: colors.textSecondary }]}
-              >
-                Nenhum encontro marcado no momento.
+            <View
+              style={[
+                styles.emptyContainer,
+                {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={24}
+                color={colors.textDisabled}
+                style={{ marginBottom: 2 }}
+              />
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                Nenhum encontro agendado no momento.
               </Text>
+              {isAdmin && (
+                <Pressable
+                  onPress={() =>
+                    navigation.navigate('CreateEvent', { clubId: club.id })
+                  }
+                  style={[styles.emptyActionBtn, { borderColor: clubColor }]}
+                  hitSlop={8}
+                >
+                  <Ionicons name="add" size={14} color={clubColor} />
+                  <Text style={[styles.emptyActionText, { color: clubColor }]}>
+                    Agendar primeiro encontro
+                  </Text>
+                </Pressable>
+              )}
             </View>
           )}
 
@@ -758,6 +1008,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               navigation.navigate('ClubEventsList', { clubId: club.id })
             }
             style={styles.viewAllEventsBtn}
+            hitSlop={8}
           >
             <Text style={[styles.viewAllEventsText, { color: clubColor }]}>
               Ver histórico de encontros do clube →
@@ -777,9 +1028,12 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
-                opacity: pressed ? 0.85 : 1,
+                transform: [{ scale: pressed ? 0.98 : 1 }],
+                opacity: pressed ? 0.88 : 1,
               },
             ]}
+            accessibilityRole="button"
+            accessibilityLabel="Minhas Anotações do clube"
           >
             <View
               style={[
@@ -787,18 +1041,19 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 { backgroundColor: `${clubColor}18` },
               ]}
             >
-              <Ionicons name="document-text-outline" size={24} color={clubColor} />
+              <Ionicons name="document-text-outline" size={22} color={clubColor} />
             </View>
             <Text style={[styles.shortcutTitle, { color: colors.text }]}>
-              Minhas Anotações
+              Anotações
             </Text>
             <Text
               style={[
                 styles.shortcutDesc,
                 { color: colors.textSecondary },
               ]}
+              numberOfLines={2}
             >
-              Escreva ideias e destaques para o encontro
+              Registros e reflexões para o debate
             </Text>
           </Pressable>
 
@@ -812,33 +1067,45 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
-                opacity: pressed ? 0.85 : 1,
+                transform: [{ scale: pressed ? 0.98 : 1 }],
+                opacity: pressed ? 0.88 : 1,
               },
             ]}
+            accessibilityRole="button"
+            accessibilityLabel="Votações e enquetes do clube"
           >
-            <View
-              style={[
-                styles.shortcutIconWrap,
-                { backgroundColor: `${colors.accent}18` },
-              ]}
-            >
-              <Ionicons
-                name="stats-chart-outline"
-                size={24}
-                color={colors.accent}
-              />
+            <View style={styles.shortcutHeaderRow}>
+              <View
+                style={[
+                  styles.shortcutIconWrap,
+                  { backgroundColor: `${colors.accent}18` },
+                ]}
+              >
+                <Ionicons
+                  name="stats-chart-outline"
+                  size={22}
+                  color={colors.accent}
+                />
+              </View>
+              {activePoll ? (
+                <View style={styles.activePollDotWrap}>
+                  <View style={[styles.activePollDot, { backgroundColor: colors.accent }]} />
+                  <Text style={[styles.activePollBadgeText, { color: colors.accent }]}>Ativa</Text>
+                </View>
+              ) : null}
             </View>
             <Text style={[styles.shortcutTitle, { color: colors.text }]}>
-              Votações do Clube
+              Votações
             </Text>
             <Text
               style={[
                 styles.shortcutDesc,
                 { color: colors.textSecondary },
               ]}
+              numberOfLines={2}
             >
               {activePoll
-                ? 'Há uma votação em andamento'
+                ? activePoll.question
                 : 'Decida o próximo livro ou tema'}
             </Text>
           </Pressable>
@@ -858,10 +1125,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: Spacing.xl,
   },
+  errorTitle: {
+    fontSize: Typography.size.xl,
+    fontFamily: Typography.fontFamily.display,
+    textAlign: 'center',
+    marginBottom: Spacing.xs,
+  },
   errorText: {
-    fontSize: Typography.size.md,
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.body,
     textAlign: 'center',
+    lineHeight: Typography.size.sm * 1.5,
+    maxWidth: 320,
+    marginBottom: Spacing.lg,
+  },
+  retryBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  retryBtnText: {
+    color: '#0F0D0B',
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodySemiBold,
   },
   scroll: {
     padding: Spacing.xl,
@@ -874,7 +1163,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   bannerHeaderColor: {
-    height: 8,
+    height: 4,
     width: '100%',
   },
   bannerContent: {
@@ -892,8 +1181,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   settingsBtn: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     borderRadius: Radius.sm,
     borderWidth: 1,
     alignItems: 'center',
@@ -1000,6 +1289,31 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: 1,
   },
+  materialHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
+  },
+  readingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+  },
+  readingPillText: {
+    fontSize: Typography.size.xs - 2,
+    fontFamily: Typography.fontFamily.bodyBold,
+    letterSpacing: 0.8,
+  },
+  readingHint: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.body,
+    fontStyle: 'italic',
+  },
   materialTitle: {
     fontSize: Typography.size.lg,
     fontFamily: Typography.fontFamily.displayRegular,
@@ -1026,6 +1340,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   cancelBtn: {
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: Spacing.md,
     justifyContent: 'center',
@@ -1035,6 +1350,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fontFamily.bodyMedium,
   },
   saveBtn: {
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: Spacing.lg,
     borderRadius: Radius.sm,
@@ -1052,9 +1368,31 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     gap: Spacing.sm,
   },
-  eventTitle: {
-    fontSize: Typography.size.lg,
+  eventHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    marginBottom: 4,
+  },
+  countdownBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  countdownText: {
+    fontSize: 10,
     fontFamily: Typography.fontFamily.bodySemiBold,
+    letterSpacing: 0.2,
+  },
+  eventTitle: {
+    fontSize: Typography.size.xl,
+    fontFamily: Typography.fontFamily.display,
+    lineHeight: Typography.size.xl * 1.3,
     marginBottom: 4,
   },
   eventInfoRow: {
@@ -1068,9 +1406,7 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fontFamily.body,
   },
   rsvpContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.sm,
     paddingTop: Spacing.md,
     marginTop: Spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -1084,31 +1420,54 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   rsvpBtn: {
+    flex: 1,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 5,
-    borderRadius: Radius.sm,
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.xs,
+    borderRadius: Radius.md,
     borderWidth: 1,
   },
   rsvpBtnText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodyMedium,
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodySemiBold,
   },
-  emptyEventBox: {
-    paddingVertical: Spacing.sm,
+  emptyContainer: {
+    padding: Spacing.lg,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
   },
-  emptyEventText: {
+  emptyText: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.body,
-    fontStyle: 'italic',
+    textAlign: 'center',
+  },
+  emptyActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    marginTop: Spacing.xs,
+  },
+  emptyActionText: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodySemiBold,
   },
   viewAllEventsBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingTop: Spacing.xs,
   },
   viewAllEventsText: {
-    fontSize: Typography.size.xs,
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodySemiBold,
   },
   shortcutsGrid: {
@@ -1121,6 +1480,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: Spacing.lg,
     gap: Spacing.xs,
+  },
+  shortcutHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.xs,
+  },
+  activePollDotWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(201, 168, 76, 0.12)',
+  },
+  activePollDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  activePollBadgeText: {
+    fontSize: 10,
+    fontFamily: Typography.fontFamily.bodyBold,
   },
   shortcutIconWrap: {
     width: 44,
@@ -1151,35 +1534,5 @@ const styles = StyleSheet.create({
   chatBtnBadgeText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.bodySemiBold,
-  },
-  chatHighlightCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-  },
-  chatHighlightLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  chatIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chatHighlightTitle: {
-    fontSize: Typography.size.md,
-    fontFamily: Typography.fontFamily.bodySemiBold,
-  },
-  chatHighlightDesc: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.body,
-    marginTop: 2,
   },
 });

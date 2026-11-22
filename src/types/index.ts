@@ -5,6 +5,8 @@ export interface User {
   email: string;
   full_name: string | null;
   avatar_url: string | null;
+  bio?: string | null;
+  favorite_genres?: string[] | null;
   created_at: string;
 }
 
@@ -144,6 +146,7 @@ export type ClubsStackParamList = {
   JoinClub: undefined;
   EditClub: { clubId: string };
   ClubMembers: { clubId: string };
+  MemberProfile: { clubId: string; userId: string };
   ClubChat: { clubId: string };
   EventDetail: { eventId: string; clubId: string };
   CreateEvent: { clubId: string };
@@ -158,6 +161,7 @@ export type ClubsStackParamList = {
 export type AgendaStackParamList = {
   AgendaList: undefined;
   EventDetail: { eventId: string; clubId: string };
+  MemberProfile: { clubId: string; userId: string };
 };
 
 export type AuthStackParamList = {

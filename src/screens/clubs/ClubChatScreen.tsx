@@ -278,14 +278,26 @@ export default function ClubChatScreen({ route, navigation }: Props) {
                 ]}
               >
                 {!isMine && (
-                  <Text
-                    style={[
-                      styles.authorName,
-                      { color: clubColor },
-                    ]}
+                  <Pressable
+                    onPress={() =>
+                      navigation.navigate('MemberProfile', {
+                        clubId,
+                        userId: item.user_id,
+                      })
+                    }
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ver perfil de ${authorName}`}
                   >
-                    {authorName}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.authorName,
+                        { color: clubColor },
+                      ]}
+                    >
+                      {authorName}
+                    </Text>
+                  </Pressable>
                 )}
 
                 <Text
