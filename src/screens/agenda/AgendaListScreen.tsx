@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { format, parseISO, isFuture } from 'date-fns';
+import { format, parseISO, startOfDay, isToday } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
@@ -24,6 +24,16 @@ interface AgendaEventItem extends ClubEvent {
   club_color: string;
   my_rsvp: RsvpStatus | null;
 }
+
+interface DayGroup {
+  key: string;
+  date: Date;
+  events: AgendaEventItem[];
+}
+
+type AgendaRow =
+  | { kind: 'month'; key: string; label: string }
+  | { kind: 'day'; day: DayGroup };
 
 type Props = NativeStackScreenProps<AgendaStackParamList, 'AgendaList'>;
 
@@ -89,10 +99,57 @@ export default function AgendaListScreen({ navigation }: Props) {
     loadAgenda();
   };
 
-  const filteredEvents = events.filter((e) => {
-    const isEventFuture = isFuture(parseISO(e.date));
-    return tab === 'upcoming' ? isEventFuture : !isEventFuture;
-  });
+  const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
+
+  // "Próximos" começa no início de hoje: os encontros de hoje que já passaram
+  // continuam visíveis (riscados), como numa agenda de verdade.
+  const rows = useMemo<AgendaRow[]>(() => {
+    const todayStart = startOfDay(new Date());
+    const list = events.filter((e) => {
+      const d = parseISO(e.date);
+      return tab === 'upcoming' ? d >= todayStart : d < todayStart;
+    });
+
+    const out: AgendaRow[] = [];
+    let currentMonth = '';
+    let currentDay: DayGroup | null = null;
+
+    list.forEach((e) => {
+      const d = parseISO(e.date);
+      const monthKey = format(d, 'yyyy-MM');
+      const dayKey = format(d, 'yyyy-MM-dd');
+
+      if (monthKey !== currentMonth) {
+        currentMonth = monthKey;
+        out.push({
+          kind: 'month',
+          key: monthKey,
+          label: format(d, "MMMM 'de' yyyy", { locale: ptBR }),
+        });
+      }
+      if (!currentDay || currentDay.key !== dayKey) {
+        currentDay = { key: dayKey, date: d, events: [] };
+        out.push({ kind: 'day', day: currentDay });
+      }
+      currentDay.events.push(e);
+    });
+
+    // Em "Próximos", sempre mostra o marcador de hoje, mesmo sem encontros.
+    if (tab === 'upcoming') {
+      const hasToday = out.some((r) => r.kind === 'day' && isToday(r.day.date));
+      if (!hasToday) {
+        const todayRow: AgendaRow = {
+          kind: 'day',
+          day: { key: 'today', date: new Date(), events: [] },
+        };
+        // Antes de tudo (hoje vem sempre antes dos próximos dias).
+        out.unshift(todayRow);
+      }
+    }
+    return out;
+  }, [events, tab]);
+
+  const hasEvents = rows.some((r) => r.kind === 'day' && r.day.events.length > 0);
 
   const renderEmptyState = () => {
     if (loading) return null;
@@ -132,11 +189,153 @@ export default function AgendaListScreen({ navigation }: Props) {
     );
   };
 
+  const openEvent = (item: AgendaEventItem) =>
+    navigation.navigate('EventDetail', { eventId: item.id, clubId: item.club_id });
+
+  const renderRow = ({ item: row }: { item: AgendaRow }) => {
+    if (row.kind === 'month') {
+      return (
+        <View style={styles.row}>
+          <View style={styles.dateCol} />
+          <View style={styles.lineCol}>
+            <View style={[styles.line, { backgroundColor: colors.border }]} />
+          </View>
+          <Text style={[styles.monthLabel, { color: colors.textSecondary }]}>
+            {row.label}
+          </Text>
+        </View>
+      );
+    }
+
+    const { day } = row;
+    const today = isToday(day.date);
+    const weekday = format(day.date, 'EEE', { locale: ptBR })
+      .replace('.', '')
+      .toUpperCase();
+    const expanded = !!expandedDays[day.key];
+    const visible = expanded ? day.events : day.events.slice(0, MAX_VISIBLE);
+    const hidden = day.events.length - visible.length;
+
+    return (
+      <View style={[styles.row, styles.dayRow, { borderTopColor: colors.border }]}>
+        {/* Data */}
+        <View style={styles.dateCol}>
+          {today ? (
+            <View style={[styles.todayBadge, { backgroundColor: colors.accent }]}>
+              <Text style={[styles.todayLabel, { color: colors.onAccent }]}>HOJE</Text>
+              <Text style={[styles.todayNumber, { color: colors.onAccent }]}>
+                {format(day.date, 'd')}
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Text style={[styles.weekday, { color: colors.textSecondary }]}>
+                {weekday}
+              </Text>
+              <Text style={[styles.dayNumber, { color: colors.text }]}>
+                {format(day.date, 'd')}
+              </Text>
+            </>
+          )}
+        </View>
+
+        {/* Linha do tempo */}
+        <View style={styles.lineCol}>
+          <View style={[styles.line, { backgroundColor: colors.border }]} />
+          <View
+            style={[
+              styles.node,
+              today
+                ? { backgroundColor: colors.accent, borderColor: colors.accent }
+                : { backgroundColor: colors.background, borderColor: colors.textDisabled },
+            ]}
+          />
+        </View>
+
+        {/* Encontros do dia */}
+        <View style={styles.eventsCol}>
+          {day.events.length === 0 ? (
+            <Text style={[styles.emptyDay, { color: colors.textSecondary }]}>
+              Nada marcado para hoje
+            </Text>
+          ) : (
+            visible.map((ev) => {
+              const done = parseISO(ev.date) < new Date();
+              const confirmed = ev.my_rsvp === 'going';
+              const maybe = ev.my_rsvp === 'maybe';
+              return (
+                <Pressable
+                  key={ev.id}
+                  onPress={() => openEvent(ev)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${ev.title}, ${format(parseISO(ev.date), 'HH:mm')}, ${ev.club_name}`}
+                  style={({ pressed }) => [styles.eventRow, { opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Text style={[styles.time, { color: colors.textSecondary }]}>
+                    {format(parseISO(ev.date), 'HH:mm')}
+                  </Text>
+                  <View
+                    style={[
+                      styles.dot,
+                      confirmed
+                        ? { backgroundColor: ev.club_color, borderColor: ev.club_color }
+                        : { backgroundColor: 'transparent', borderColor: ev.club_color },
+                    ]}
+                  />
+                  <View style={styles.eventText}>
+                    <Text
+                      numberOfLines={2}
+                      style={[
+                        styles.eventTitle,
+                        {
+                          color: done ? colors.textSecondary : colors.text,
+                          textDecorationLine: done ? 'line-through' : 'none',
+                        },
+                      ]}
+                    >
+                      {ev.title}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.eventMeta, { color: colors.textDisabled }]}
+                    >
+                      {ev.club_name}
+                      {ev.location ? `  ·  ${ev.location}` : ''}
+                    </Text>
+                  </View>
+                  {confirmed ? (
+                    <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                  ) : maybe ? (
+                    <Ionicons name="help-circle-outline" size={18} color={colors.textSecondary} />
+                  ) : null}
+                </Pressable>
+              );
+            })
+          )}
+
+          {hidden > 0 || (expanded && day.events.length > MAX_VISIBLE) ? (
+            <Pressable
+              onPress={() => setExpandedDays((p) => ({ ...p, [day.key]: !expanded }))}
+              hitSlop={8}
+              style={styles.moreBtn}
+            >
+              <Text style={[styles.moreText, { color: colors.textSecondary }]}>
+                {expanded ? 'mostrar menos' : `+ ${hidden} ${hidden === 1 ? 'encontro' : 'encontros'}`}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    );
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
-        data={filteredEvents}
-        keyExtractor={(item) => item.id}
+        data={rows}
+        keyExtractor={(item, i) =>
+          item.kind === 'month' ? `m-${item.key}` : `d-${item.day.key}-${i}`
+        }
         contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
@@ -219,163 +418,27 @@ export default function AgendaListScreen({ navigation }: Props) {
                 </Text>
               </Pressable>
             </View>
+
+            <View style={styles.legend}>
+              <View style={[styles.legendDot, { backgroundColor: colors.textSecondary, borderColor: colors.textSecondary }]} />
+              <Text style={[styles.legendText, { color: colors.textSecondary }]}>confirmado</Text>
+              <View style={[styles.legendDot, { borderColor: colors.textSecondary }]} />
+              <Text style={[styles.legendText, { color: colors.textSecondary }]}>pendente</Text>
+            </View>
           </View>
         }
-        renderItem={({ item }) => {
-          const parsedDate = parseISO(item.date);
-          const dayNumber = format(parsedDate, 'dd');
-          const monthStr = format(parsedDate, 'MMM', { locale: ptBR }).toUpperCase();
-          const timeStr = format(parsedDate, 'HH:mm');
-
-          return (
-            <Pressable
-              onPress={() =>
-                navigation.navigate('EventDetail', {
-                  eventId: item.id,
-                  clubId: item.club_id,
-                })
-              }
-              style={({ pressed }) => [
-                styles.eventCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  opacity: pressed ? 0.9 : 1,
-                },
-              ]}
-            >
-              {/* Bloco de Data Lateral */}
-              <View
-                style={[
-                  styles.dateBlock,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.dayText, { color: item.club_color }]}>
-                  {dayNumber}
-                </Text>
-                <Text
-                  style={[styles.monthText, { color: colors.textSecondary }]}
-                >
-                  {monthStr}
-                </Text>
-                <Text
-                  style={[styles.timeText, { color: colors.textSecondary }]}
-                >
-                  {timeStr}
-                </Text>
-              </View>
-
-              {/* Informações Centrais do Encontro */}
-              <View style={styles.eventDetails}>
-                {/* Tag com cor do clube */}
-                <View style={styles.clubRow}>
-                  <View
-                    style={[
-                      styles.clubDot,
-                      { backgroundColor: item.club_color },
-                    ]}
-                  />
-                  <Text
-                    style={[
-                      styles.clubName,
-                      { color: colors.textSecondary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {item.club_name}
-                  </Text>
-                </View>
-
-                <Text
-                  style={[styles.eventTitle, { color: colors.text }]}
-                  numberOfLines={2}
-                >
-                  {item.title}
-                </Text>
-
-                {item.location && (
-                  <View style={styles.locationRow}>
-                    <Ionicons
-                      name="location-outline"
-                      size={12}
-                      color={colors.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        styles.locationText,
-                        { color: colors.textSecondary },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {item.location}
-                    </Text>
-                  </View>
-                )}
-
-                {/* Badge de RSVP */}
-                <View style={styles.rsvpBadgeRow}>
-                  {item.my_rsvp === 'going' && (
-                    <View
-                      style={[
-                        styles.rsvpBadge,
-                        { backgroundColor: `${colors.success}20` },
-                      ]}
-                    >
-                      <Ionicons
-                        name="checkmark"
-                        size={12}
-                        color={colors.success}
-                      />
-                      <Text
-                        style={[styles.rsvpText, { color: colors.success }]}
-                      >
-                        Presença confirmada
-                      </Text>
-                    </View>
-                  )}
-                  {item.my_rsvp === 'maybe' && (
-                    <View
-                      style={[
-                        styles.rsvpBadge,
-                        { backgroundColor: `${colors.accent}20` },
-                      ]}
-                    >
-                      <Ionicons
-                        name="help"
-                        size={12}
-                        color={colors.accent}
-                      />
-                      <Text
-                        style={[styles.rsvpText, { color: colors.accent }]}
-                      >
-                        Talvez
-                      </Text>
-                    </View>
-                  )}
-                  {!item.my_rsvp && (
-                    <Text
-                      style={[
-                        styles.rsvpPendingText,
-                        { color: colors.textDisabled },
-                      ]}
-                    >
-                      Resposta pendente
-                    </Text>
-                  )}
-                </View>
-              </View>
-            </Pressable>
-          );
-        }}
-        ListEmptyComponent={renderEmptyState}
+        renderItem={renderRow}
+        ListFooterComponent={
+          <>{!hasEvents ? renderEmptyState() : null}</>
+        }
       />
     </View>
   );
 }
+
+const MAX_VISIBLE = 3;
+const DATE_COL = 52;
+const LINE_COL = 28;
 
 const styles = StyleSheet.create({
   container: {
@@ -383,11 +446,11 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing['4xl'],
-    gap: Spacing.md,
+    paddingBottom: 140, // espaço para a tab bar flutuante
   },
   header: {
     marginBottom: Spacing.lg,
+    gap: Spacing.md,
   },
   tabContainer: {
     flexDirection: 'row',
@@ -405,92 +468,136 @@ const styles = StyleSheet.create({
   tabButtonText: {
     fontSize: Typography.size.sm,
   },
-  eventCard: {
+  legend: {
     flexDirection: 'row',
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    padding: Spacing.md,
-    gap: Spacing.md,
-  },
-  dateBlock: {
-    width: 64,
-    borderRadius: Radius.md,
-    borderWidth: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Spacing.sm,
+    gap: 6,
+    justifyContent: 'flex-end',
   },
-  dayText: {
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    marginLeft: Spacing.sm,
+  },
+  legendText: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.body,
+  },
+  row: {
+    flexDirection: 'row',
+  },
+  dayRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: Spacing.md,
+    minHeight: 72,
+  },
+  dateCol: {
+    width: DATE_COL,
+    alignItems: 'flex-start',
+    paddingTop: 2,
+  },
+  weekday: {
+    fontSize: 10,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+    letterSpacing: 1.2,
+  },
+  dayNumber: {
     fontSize: Typography.size['2xl'],
     fontFamily: Typography.fontFamily.display,
-    lineHeight: Typography.size['2xl'] * 1.1,
+    lineHeight: Typography.size['2xl'] * 1.15,
   },
-  monthText: {
-    fontSize: Typography.size.xs - 2,
-    fontFamily: Typography.fontFamily.bodyBold,
-    letterSpacing: 0.5,
-  },
-  timeText: {
-    fontSize: Typography.size.xs - 1,
-    fontFamily: Typography.fontFamily.body,
-    marginTop: 2,
-  },
-  eventDetails: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 4,
-  },
-  clubRow: {
-    flexDirection: 'row',
+  todayBadge: {
+    width: 46,
+    height: 54,
+    borderRadius: Radius.md,
     alignItems: 'center',
-    gap: 5,
+    justifyContent: 'center',
   },
-  clubDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+  todayLabel: {
+    fontSize: 9,
+    fontFamily: Typography.fontFamily.bodyBold,
+    letterSpacing: 1.2,
   },
-  clubName: {
+  todayNumber: {
+    fontSize: Typography.size['2xl'],
+    fontFamily: Typography.fontFamily.display,
+    lineHeight: Typography.size['2xl'] * 1.15,
+  },
+  lineCol: {
+    width: LINE_COL,
+    alignItems: 'center',
+  },
+  line: {
+    position: 'absolute',
+    top: -Spacing.md,
+    bottom: -Spacing.md,
+    width: 1.5,
+  },
+  node: {
+    marginTop: 10,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2,
+  },
+  eventsCol: {
+    flex: 1,
+    gap: 2,
+  },
+  monthLabel: {
+    flex: 1,
+    paddingVertical: Spacing.md,
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.bodySemiBold,
+    letterSpacing: 1.6,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  },
+  eventRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    minHeight: 48,
+  },
+  time: {
+    width: 40,
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodyMedium,
+    fontVariant: ['tabular-nums'],
+  },
+  dot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    borderWidth: 1.8,
+  },
+  eventText: {
+    flex: 1,
+    gap: 1,
   },
   eventTitle: {
     fontSize: Typography.size.md,
-    fontFamily: Typography.fontFamily.bodySemiBold,
+    fontFamily: Typography.fontFamily.bodyMedium,
     lineHeight: Typography.size.md * 1.3,
   },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  locationText: {
+  eventMeta: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.body,
   },
-  rsvpBadgeRow: {
-    marginTop: 4,
-  },
-  rsvpBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: Radius.full,
-  },
-  rsvpText: {
-    fontSize: Typography.size.xs - 1,
-    fontFamily: Typography.fontFamily.bodySemiBold,
-  },
-  rsvpPendingText: {
-    fontSize: Typography.size.xs - 1,
+  emptyDay: {
+    paddingTop: 4,
+    fontSize: Typography.size.md,
     fontFamily: Typography.fontFamily.body,
     fontStyle: 'italic',
+  },
+  moreBtn: {
+    paddingLeft: 40 + Spacing.sm + 9 + Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  moreText: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodyMedium,
   },
   emptyCard: {
     borderRadius: Radius.xl,

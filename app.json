@@ -31,6 +31,12 @@
         {
           "photosPermission": "O Cenaculum precisa acessar suas fotos para você escolher a foto de perfil e a imagem de fundo."
         }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "O Cenaculum adiciona os encontros do clube ao seu calendário."
+        }
       ]
     ]
   }

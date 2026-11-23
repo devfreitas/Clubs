@@ -17,6 +17,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
+import { addEventToDeviceCalendar } from '../../lib/calendar';
+import { readableOn } from '../../lib/colorUtils';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type {
   ClubsStackParamList,
@@ -276,6 +278,22 @@ export default function EventDetailScreen({ route, navigation }: Props) {
               </View>
             </View>
           ) : null}
+
+          {/* Exportar para o calendário do celular */}
+          <Pressable
+            onPress={() => addEventToDeviceCalendar(event, clubName)}
+            accessibilityRole="button"
+            accessibilityLabel="Adicionar encontro ao calendário do celular"
+            style={({ pressed }) => [
+              styles.calendarBtn,
+              { backgroundColor: clubColor, opacity: pressed ? 0.9 : 1 },
+            ]}
+          >
+            <Ionicons name="calendar-outline" size={20} color={readableOn(clubColor)} />
+            <Text style={[styles.calendarBtnText, { color: readableOn(clubColor) }]}>
+              Adicionar ao calendário
+            </Text>
+          </Pressable>
 
           {/* Pauta / Descrição */}
           {event.description ? (
@@ -542,6 +560,18 @@ export default function EventDetailScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  calendarBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    minHeight: 52,
+    borderRadius: Radius.full,
+  },
+  calendarBtnText: {
+    fontSize: Typography.size.md,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+  },
   container: {
     flex: 1,
   },
