@@ -1123,7 +1123,11 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           {/* Anotações Pessoais */}
           <Pressable
             onPress={() =>
-              navigation.navigate('NotesList', { clubId: club.id })
+              // As anotações moram no Perfil; abre já filtrado por este clube.
+              (navigation as any).navigate('Profile', {
+                screen: 'NotesList',
+                params: { clubId: club.id },
+              })
             }
             style={({ pressed }) => [
               styles.shortcutCard,

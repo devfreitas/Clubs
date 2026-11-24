@@ -16,8 +16,6 @@ import ClubChatScreen from '../screens/clubs/ClubChatScreen';
 import EventDetailScreen from '../screens/agenda/EventDetailScreen';
 import CreateEventScreen from '../screens/agenda/CreateEventScreen';
 import ClubEventsListScreen from '../screens/agenda/ClubEventsListScreen';
-import NotesListScreen from '../screens/notes/NotesListScreen';
-import NoteEditorScreen from '../screens/notes/NoteEditorScreen';
 import PollsListScreen from '../screens/polls/PollsListScreen';
 import PollDetailScreen from '../screens/polls/PollDetailScreen';
 import CreatePollScreen from '../screens/polls/CreatePollScreen';
@@ -85,16 +83,6 @@ export default function ClubsNavigator() {
         name="CreateEvent"
         component={CreateEventScreen}
         options={{ title: 'Novo Encontro', presentation: 'modal' }}
-      />
-      <Stack.Screen
-        name="NotesList"
-        component={NotesListScreen}
-        options={{ title: 'Anotações' }}
-      />
-      <Stack.Screen
-        name="NoteEditor"
-        component={NoteEditorScreen}
-        options={{ title: 'Editor', presentation: 'fullScreenModal' }}
       />
       <Stack.Screen
         name="PollsList"

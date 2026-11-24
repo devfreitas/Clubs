@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -6,30 +6,18 @@ import {
   ScrollView,
   Image,
   Pressable,
-  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { supabase } from '../../lib/supabase';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useClubsStore } from '../../store/clubsStore';
-import { useThemeStore, type ThemePreference } from '../../store/themeStore';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubInterest, ProfileStackParamList } from '../../types';
-import Button from '../../components/ui/Button';
 import Avatar from '../../components/ui/Avatar';
 import ScreenHeader from '../../components/ui/ScreenHeader';
-
-const THEME_OPTIONS: {
-  value: ThemePreference;
-  label: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-}[] = [
-  { value: 'system', label: 'Sistema', icon: 'phone-portrait-outline' },
-  { value: 'light', label: 'Claro', icon: 'sunny-outline' },
-  { value: 'dark', label: 'Escuro', icon: 'moon-outline' },
-];
 
 const INTEREST_ICON: Record<
   ClubInterest,
@@ -41,34 +29,49 @@ const INTEREST_ICON: Record<
 };
 
 export default function ProfileScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
-  const themePreference = useThemeStore((st) => st.preference);
-  const setThemePreference = useThemeStore((st) => st.setPreference);
-  const { user, signOut } = useAuthStore();
+  const { user } = useAuthStore();
   const { clubs } = useClubsStore();
 
   const goEdit = () => navigation.navigate('EditProfile');
-  const interests = user?.club_interests ?? [];
+  const [notesCount, setNotesCount] = useState<number | null>(null);
 
-  function handleSignOut() {
-    Alert.alert('Sair da conta', 'Tem certeza que deseja sair do aplicativo?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Sair',
-        style: 'destructive',
-        onPress: async () => {
-          await signOut();
-        },
-      },
-    ]);
-  }
+  // Quantidade de anotações, atualizada sempre que o perfil ganha foco.
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) return;
+      supabase
+        .from('user_notes')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .then(({ count }: { count: number | null }) => setNotesCount(count ?? 0));
+    }, [user])
+  );
+  const interests = user?.club_interests ?? [];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <ScreenHeader eyebrow="Sua conta" title="Perfil" />
+        <ScreenHeader
+          eyebrow="Sua conta"
+          title="Perfil"
+          right={
+            <Pressable
+              onPress={() => navigation.navigate('Settings')}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir configurações"
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.gearBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Ionicons name="settings-outline" size={22} color={colors.text} />
+            </Pressable>
+          }
+        />
 
         {/* ── Cartão de identidade ── */}
         <View
@@ -105,6 +108,7 @@ export default function ProfileScreen() {
                 onPress={goEdit}
                 accessibilityRole="button"
                 accessibilityLabel="Editar perfil"
+                hitSlop={6}
                 style={({ pressed }) => [
                   styles.editBtn,
                   {
@@ -114,10 +118,7 @@ export default function ProfileScreen() {
                   },
                 ]}
               >
-                <Ionicons name="create-outline" size={16} color={colors.text} />
-                <Text style={[styles.editBtnText, { color: colors.text }]}>
-                  Editar perfil
-                </Text>
+                <Ionicons name="pencil" size={18} color={colors.text} />
               </Pressable>
             </View>
 
@@ -158,6 +159,36 @@ export default function ProfileScreen() {
             </View>
           </View>
         </View>
+
+        {/* ── Minhas anotações ── */}
+        <Pressable
+          onPress={() => navigation.navigate('NotesList')}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir minhas anotações"
+          style={({ pressed }) => [
+            styles.notesCard,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              opacity: pressed ? 0.9 : 1,
+            },
+          ]}
+        >
+          <View style={[styles.notesIcon, { backgroundColor: '#F6D85F' }]}>
+            <Ionicons name="reader-outline" size={26} color="#2B2620" />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[styles.notesTitle, { color: colors.text }]}>Minhas anotações</Text>
+            <Text style={[styles.notesSub, { color: colors.textSecondary }]}>
+              {notesCount === null
+                ? 'Seu caderno pessoal'
+                : notesCount === 0
+                ? 'Comece seu caderno pessoal'
+                : `${notesCount} ${notesCount === 1 ? 'anotação' : 'anotações'} · com post-its`}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+        </Pressable>
 
         {/* ── Sobre mim ── */}
         <View
@@ -216,133 +247,39 @@ export default function ProfileScreen() {
             </View>
           ) : null}
         </View>
-
-        {/* ── Preferências do App ── */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Preferências
-          </Text>
-
-          {/* Aparência */}
-          <View style={styles.appearanceBlock}>
-            <View style={styles.settingLabelWithIcon}>
-              <Ionicons
-                name={isDark ? 'moon-outline' : 'sunny-outline'}
-                size={20}
-                color={colors.accent}
-              />
-              <View>
-                <Text style={[styles.settingLabel, { color: colors.text }]}>
-                  Aparência
-                </Text>
-                <Text
-                  style={[styles.settingSub, { color: colors.textSecondary }]}
-                >
-                  {themePreference === 'system'
-                    ? `Automático (${isDark ? 'escuro' : 'claro'} agora)`
-                    : themePreference === 'dark'
-                      ? 'Sempre escuro'
-                      : 'Sempre claro'}
-                </Text>
-              </View>
-            </View>
-
-            <View
-              accessibilityRole="radiogroup"
-              style={[
-                styles.themeSegment,
-                {
-                  backgroundColor: colors.background,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              {THEME_OPTIONS.map((opt) => {
-                const selected = themePreference === opt.value;
-                return (
-                  <Pressable
-                    key={opt.value}
-                    onPress={() => setThemePreference(opt.value)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`Tema ${opt.label}`}
-                    style={[
-                      styles.themeOption,
-                      selected && { backgroundColor: colors.accent },
-                    ]}
-                  >
-                    <Ionicons
-                      name={opt.icon}
-                      size={16}
-                      color={selected ? colors.onAccent : colors.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        styles.themeOptionText,
-                        {
-                          color: selected ? colors.onAccent : colors.textSecondary,
-                        },
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Versão */}
-          <View
-            style={[
-              styles.settingRow,
-              { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-            ]}
-          >
-            <View style={styles.settingLabelWithIcon}>
-              <Ionicons
-                name="information-circle-outline"
-                size={20}
-                color={colors.textSecondary}
-              />
-              <View>
-                <Text style={[styles.settingLabel, { color: colors.text }]}>
-                  Versão do Aplicativo
-                </Text>
-                <Text
-                  style={[
-                    styles.settingSub,
-                    { color: colors.textSecondary },
-                  ]}
-                >
-                  1.0.0 (MVP)
-                </Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* ── Botão de Sair ── */}
-        <Button
-          label="Sair da Conta"
-          variant="secondary"
-          onPress={handleSignOut}
-          leftIcon={
-            <Ionicons name="log-out-outline" size={18} color={colors.error} />
-          }
-          style={{ borderColor: `${colors.error}50` }}
-        />
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  gearBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notesCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.lg,
+    minHeight: 84,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+  },
+  notesIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-4deg' }],
+  },
+  notesTitle: { fontSize: Typography.size.lg, fontFamily: Typography.fontFamily.display },
+  notesSub: { fontSize: Typography.size.sm, fontFamily: Typography.fontFamily.body },
   heroCard: {
     padding: 0,
     overflow: 'hidden',
@@ -368,18 +305,13 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   editBtn: {
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
     alignItems: 'center',
-    gap: Spacing.xs,
-    minHeight: 44,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.md,
+    justifyContent: 'center',
+    borderRadius: 22,
     borderWidth: 1,
-    marginBottom: 4,
-  },
-  editBtnText: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.bodySemiBold,
+    marginBottom: Spacing.xl,
   },
   nickname: {
     fontSize: Typography.size.sm,

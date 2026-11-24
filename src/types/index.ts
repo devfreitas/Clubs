@@ -78,12 +78,21 @@ export interface EventWithRsvp extends ClubEvent {
 
 // ─── Notes ───────────────────────────────────────────────────────────────────
 
+export interface Sticky {
+  id: string;
+  text: string;
+  color: string; // hex
+}
+
 export interface Note {
   id: string;
-  club_id: string;
+  club_id: string | null;
   user_id: string;
   title: string | null;
   content: string; // JSON string from Tiptap
+  pinned?: boolean;
+  stickies?: Sticky[];
+  club?: { id: string; name: string; color: string | null } | null;
   updated_at: string;
   created_at: string;
 }
@@ -150,6 +159,10 @@ export type MainTabParamList = {
 export type ProfileStackParamList = {
   ProfileHome: undefined;
   EditProfile: undefined;
+  Settings: undefined;
+  /** clubId opcional: abre já filtrado por um clube. */
+  NotesList: { clubId?: string } | undefined;
+  NoteEditor: { noteId?: string; clubId?: string | null };
 };
 
 export type ClubsStackParamList = {
@@ -164,8 +177,6 @@ export type ClubsStackParamList = {
   EventDetail: { eventId: string; clubId: string };
   CreateEvent: { clubId: string };
   ClubEventsList: { clubId: string };
-  NotesList: { clubId: string };
-  NoteEditor: { clubId: string; noteId?: string };
   PollsList: { clubId: string };
   PollDetail: { pollId: string; clubId: string };
   CreatePoll: { clubId: string };

@@ -126,7 +126,7 @@ export default function ClubListScreen({ navigation }: Props) {
                   ]}
                 >
                   <Ionicons name="add-circle-outline" size={22} color={colors.onAccent} />
-                  <Text style={[styles.actionText, { color: colors.onAccent }]}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.actionText, { color: colors.onAccent }]}>
                     Novo clube
                   </Text>
                 </Pressable>
@@ -145,7 +145,7 @@ export default function ClubListScreen({ navigation }: Props) {
                   ]}
                 >
                   <Ionicons name="key-outline" size={20} color={colors.accent} />
-                  <Text style={[styles.actionText, { color: colors.text }]}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.actionText, { color: colors.text }]}>
                     Entrar com código
                   </Text>
                 </Pressable>
@@ -179,13 +179,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
+    gap: 6,
+    paddingHorizontal: Spacing.sm,
     borderRadius: Radius.md,
     borderWidth: 1.5,
   },
   actionText: {
-    fontSize: Typography.size.md,
+    flexShrink: 1,
+    textAlign: 'center',
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodySemiBold,
   },
   container: {

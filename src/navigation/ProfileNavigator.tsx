@@ -6,6 +6,9 @@ import { getStackScreenOptions } from './headerOptions';
 
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import EditProfileScreen from '../screens/profile/EditProfileScreen';
+import SettingsScreen from '../screens/profile/SettingsScreen';
+import NotesListScreen from '../screens/notes/NotesListScreen';
+import NoteEditorScreen from '../screens/notes/NoteEditorScreen';
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
 
@@ -23,6 +26,21 @@ export default function ProfileNavigator() {
         name="EditProfile"
         component={EditProfileScreen}
         options={{ title: 'Editar perfil' }}
+      />
+      <Stack.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{ title: 'Configurações' }}
+      />
+      <Stack.Screen
+        name="NotesList"
+        component={NotesListScreen}
+        options={{ title: 'Anotações' }}
+      />
+      <Stack.Screen
+        name="NoteEditor"
+        component={NoteEditorScreen}
+        options={{ title: 'Editor', presentation: 'fullScreenModal' }}
       />
     </Stack.Navigator>
   );
