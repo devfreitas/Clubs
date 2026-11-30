@@ -31,6 +31,7 @@ export default function Avatar({
   const tint = color ?? colors.accent;
   const [failed, setFailed] = React.useState(false);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reset error state when uri changes
   React.useEffect(() => setFailed(false), [uri]);
 
   const showImage = !!uri && !failed;

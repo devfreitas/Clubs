@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -26,88 +26,100 @@ interface Props {
 }
 
 export default function StickyModal({ visible, sticky, onClose, onSave, onDelete }: Props) {
-  const { colors } = useTheme();
-  const [text, setText] = useState('');
-  const [color, setColor] = useState(STICKY_COLORS[0]);
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      {visible ? (
+        <StickyModalContent
+          key={sticky?.id ?? 'new'}
+          sticky={sticky}
+          onClose={onClose}
+          onSave={onSave}
+          onDelete={onDelete}
+        />
+      ) : null}
+    </Modal>
+  );
+}
 
-  useEffect(() => {
-    if (visible) {
-      setText(sticky?.text ?? '');
-      setColor(sticky?.color ?? STICKY_COLORS[0]);
-    }
-  }, [visible, sticky]);
+function StickyModalContent({
+  sticky,
+  onClose,
+  onSave,
+  onDelete,
+}: Omit<Props, 'visible'>) {
+  const { colors } = useTheme();
+  const [text, setText] = useState(sticky?.text ?? '');
+  const [color, setColor] = useState(sticky?.color ?? STICKY_COLORS[0]);
 
   const ink = readableOn(color, '#2B2620', '#FFFFFF');
   const canSave = text.trim().length > 0;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            {sticky ? 'Editar post-it' : 'Novo post-it'}
-          </Text>
+    <KeyboardAvoidingView
+      style={styles.backdrop}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View style={[styles.sheet, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+        <Text style={[styles.title, { color: colors.text }]}>
+          {sticky ? 'Editar post-it' : 'Novo post-it'}
+        </Text>
 
-          <View style={[styles.preview, { backgroundColor: color }]}>
-            <View style={styles.previewTab} />
-            <TextInput
-              autoFocus
-              multiline
-              maxLength={120}
-              value={text}
-              onChangeText={setText}
-              placeholder="Lembrete rápido…"
-              placeholderTextColor={`${ink}88`}
-              style={[styles.input, { color: ink }]}
-            />
-          </View>
-          <Text style={[styles.counter, { color: colors.textSecondary }]}>{text.length}/120</Text>
-
-          <View style={styles.colorsRow}>
-            {STICKY_COLORS.map((c) => (
-              <Pressable
-                key={c}
-                onPress={() => setColor(c)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: color === c }}
-                style={[
-                  styles.colorDot,
-                  { backgroundColor: c },
-                  color === c && { borderColor: colors.text },
-                ]}
-              >
-                {color === c ? <Ionicons name="checkmark" size={18} color={readableOn(c, '#2B2620', '#FFFFFF')} /> : null}
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={styles.actions}>
-            {sticky && onDelete ? (
-              <Pressable onPress={onDelete} style={styles.iconBtn} accessibilityLabel="Excluir post-it">
-                <Ionicons name="trash-outline" size={22} color={colors.error} />
-              </Pressable>
-            ) : null}
-            <View style={{ flex: 1 }} />
-            <Pressable onPress={onClose} style={styles.cancelBtn}>
-              <Text style={[styles.cancelText, { color: colors.textSecondary }]}>Cancelar</Text>
-            </Pressable>
-            <Pressable
-              disabled={!canSave}
-              onPress={() => onSave({ text: text.trim(), color })}
-              style={[styles.saveBtn, { backgroundColor: colors.accent, opacity: canSave ? 1 : 0.4 }]}
-            >
-              <Text style={[styles.saveText, { color: colors.onAccent }]}>
-                {sticky ? 'Salvar' : 'Colar na nota'}
-              </Text>
-            </Pressable>
-          </View>
+        <View style={[styles.preview, { backgroundColor: color }]}>
+          <View style={styles.previewTab} />
+          <TextInput
+            autoFocus
+            multiline
+            maxLength={120}
+            value={text}
+            onChangeText={setText}
+            placeholder="Lembrete rápido…"
+            placeholderTextColor={`${ink}88`}
+            style={[styles.input, { color: ink }]}
+          />
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        <Text style={[styles.counter, { color: colors.textSecondary }]}>{text.length}/120</Text>
+
+        <View style={styles.colorsRow}>
+          {STICKY_COLORS.map((c) => (
+            <Pressable
+              key={c}
+              onPress={() => setColor(c)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: color === c }}
+              style={[
+                styles.colorDot,
+                { backgroundColor: c },
+                color === c && { borderColor: colors.text },
+              ]}
+            >
+              {color === c ? <Ionicons name="checkmark" size={18} color={readableOn(c, '#2B2620', '#FFFFFF')} /> : null}
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={styles.actions}>
+          {sticky && onDelete ? (
+            <Pressable onPress={onDelete} style={styles.iconBtn} accessibilityLabel="Excluir post-it">
+              <Ionicons name="trash-outline" size={22} color={colors.error} />
+            </Pressable>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          <Pressable onPress={onClose} style={styles.cancelBtn}>
+            <Text style={[styles.cancelText, { color: colors.textSecondary }]}>Cancelar</Text>
+          </Pressable>
+          <Pressable
+            disabled={!canSave}
+            onPress={() => onSave({ text: text.trim(), color })}
+            style={[styles.saveBtn, { backgroundColor: colors.accent, opacity: canSave ? 1 : 0.4 }]}
+          >
+            <Text style={[styles.saveText, { color: colors.onAccent }]}>
+              {sticky ? 'Salvar' : 'Colar na nota'}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 

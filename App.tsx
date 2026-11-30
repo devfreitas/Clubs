@@ -1,5 +1,6 @@
 import 'react-native-url-polyfill/auto';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -19,6 +20,7 @@ import {
 import { useAuthStore } from './src/store/authStore';
 import { ThemeProvider, useTheme } from './src/hooks/useTheme';
 import RootNavigator from './src/navigation/RootNavigator';
+import IntroAnimation from './src/components/ui/IntroAnimation';
 import { supabase } from './src/lib/supabase';
 import { USER_PUBLIC_COLUMNS } from './src/lib/userColumns';
 
@@ -28,6 +30,7 @@ SplashScreen.preventAutoHideAsync();
 function AppContent() {
   const { isDark, colors } = useTheme();
   const { initialize, setUser } = useAuthStore();
+  const [showIntro, setShowIntro] = useState(true);
 
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -71,6 +74,7 @@ function AppContent() {
   if (!fontsLoaded) return null;
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
     <NavigationContainer
       theme={{
         dark: isDark,
@@ -93,6 +97,8 @@ function AppContent() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <RootNavigator />
     </NavigationContainer>
+    {showIntro ? <IntroAnimation onDone={() => setShowIntro(false)} /> : null}
+    </View>
   );
 }
 

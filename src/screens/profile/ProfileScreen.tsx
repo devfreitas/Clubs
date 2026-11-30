@@ -15,6 +15,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useClubsStore } from '../../store/clubsStore';
 import { Typography, Spacing, Radius } from '../../constants/theme';
+import { noteQuotes } from '../../lib/noteText';
 import type { ClubInterest, ProfileStackParamList } from '../../types';
 import Avatar from '../../components/ui/Avatar';
 import ScreenHeader from '../../components/ui/ScreenHeader';
@@ -37,8 +38,11 @@ export default function ProfileScreen() {
 
   const goEdit = () => navigation.navigate('EditProfile');
   const [notesCount, setNotesCount] = useState<number | null>(null);
+  const [savedQuotes, setSavedQuotes] = useState<
+    { noteId: string; noteTitle: string; quote: string; clubColor?: string | null }[]
+  >([]);
 
-  // Quantidade de anotações, atualizada sempre que o perfil ganha foco.
+  // Quantidade de anotações e citações guardadas, atualizadas ao focar o perfil.
   useFocusEffect(
     useCallback(() => {
       if (!user) return;
@@ -47,6 +51,34 @@ export default function ProfileScreen() {
         .select('id', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .then(({ count }: { count: number | null }) => setNotesCount(count ?? 0));
+
+      supabase
+        .from('user_notes')
+        .select('id, title, content, club:clubs (color)')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(15)
+        .then(({ data }: { data: any[] | null }) => {
+          const collected: {
+            noteId: string;
+            noteTitle: string;
+            quote: string;
+            clubColor?: string | null;
+          }[] = [];
+          for (const n of data ?? []) {
+            for (const q of noteQuotes(n.content)) {
+              collected.push({
+                noteId: n.id,
+                noteTitle: n.title || 'Sem título',
+                quote: q,
+                clubColor: n.club?.color ?? null,
+              });
+              if (collected.length >= 3) break;
+            }
+            if (collected.length >= 3) break;
+          }
+          setSavedQuotes(collected);
+        });
     }, [user])
   );
   const interests = user?.club_interests ?? [];
@@ -189,6 +221,55 @@ export default function ProfileScreen() {
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
         </Pressable>
+
+        {/* ── Citações guardadas ── */}
+        {savedQuotes.length > 0 ? (
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.sectionTitleWithIcon}>
+                <Ionicons name="bookmark-outline" size={18} color={colors.accent} />
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Citações guardadas
+                </Text>
+              </View>
+            </View>
+            <View style={{ gap: Spacing.sm }}>
+              {savedQuotes.map((q, idx) => (
+                <Pressable
+                  key={`${q.noteId}-${idx}`}
+                  onPress={() => navigation.navigate('NoteEditor', { noteId: q.noteId })}
+                  style={({ pressed }) => [
+                    styles.quoteCard,
+                    {
+                      backgroundColor: colors.surfaceElevated,
+                      borderColor: colors.border,
+                      borderLeftColor: q.clubColor || colors.accent,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    numberOfLines={3}
+                    style={[styles.quoteBody, { color: colors.text }]}
+                  >
+                    “{q.quote}”
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.quoteSource, { color: colors.textSecondary }]}
+                  >
+                    em {q.noteTitle}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {/* ── Sobre mim ── */}
         <View
@@ -552,5 +633,23 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.body,
     marginTop: 2,
+  },
+  quoteCard: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    gap: 4,
+  },
+  quoteBody: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.displayRegular,
+    fontStyle: 'italic',
+    lineHeight: Typography.size.sm * 1.45,
+  },
+  quoteSource: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodyMedium,
   },
 });

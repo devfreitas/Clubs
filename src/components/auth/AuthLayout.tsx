@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  Animated,
+  Easing,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
+import CenaculumLogo from '../ui/CenaculumLogo';
 
 interface AuthLayoutProps {
   title: string;
@@ -21,6 +24,10 @@ interface AuthLayoutProps {
   footer?: React.ReactNode;
   /** Se informado, exibe a seta de voltar no topo. */
   onBack?: () => void;
+  /** Destaca o emblema centralizado acima do título (tela de Login). */
+  heroLogo?: boolean;
+  /** Valor numérico incremental para disparar um leve shake horizontal em caso de erro. */
+  shakeTrigger?: number;
 }
 
 /**
@@ -34,9 +41,63 @@ export default function AuthLayout({
   children,
   footer,
   onBack,
+  heroLogo = false,
+  shakeTrigger = 0,
 }: AuthLayoutProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+
+  const [logoAnim] = useState(() => new Animated.Value(0));
+  const [headingAnim] = useState(() => new Animated.Value(0));
+  const [formAnim] = useState(() => new Animated.Value(0));
+  const [shakeX] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    const ease = Easing.out(Easing.cubic);
+    Animated.stagger(70, [
+      Animated.timing(logoAnim, {
+        toValue: 1,
+        duration: 280,
+        easing: ease,
+        useNativeDriver: true,
+      }),
+      Animated.timing(headingAnim, {
+        toValue: 1,
+        duration: 300,
+        easing: ease,
+        useNativeDriver: true,
+      }),
+      Animated.timing(formAnim, {
+        toValue: 1,
+        duration: 320,
+        easing: ease,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [logoAnim, headingAnim, formAnim]);
+
+  useEffect(() => {
+    if (!shakeTrigger) return;
+    Animated.sequence([
+      Animated.timing(shakeX, { toValue: -7, duration: 45, useNativeDriver: true }),
+      Animated.timing(shakeX, { toValue: 7, duration: 45, useNativeDriver: true }),
+      Animated.timing(shakeX, { toValue: -5, duration: 45, useNativeDriver: true }),
+      Animated.timing(shakeX, { toValue: 4, duration: 45, useNativeDriver: true }),
+      Animated.timing(shakeX, { toValue: 0, duration: 45, useNativeDriver: true }),
+    ]).start();
+  }, [shakeTrigger, shakeX]);
+
+  const fadeTranslate = (anim: Animated.Value, distance: number) => ({
+    opacity: anim,
+    transform: [
+      {
+        translateY: anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [distance, 0],
+        }),
+      },
+    ],
+  });
 
   return (
     <KeyboardAvoidingView
@@ -55,7 +116,13 @@ export default function AuthLayout({
         showsVerticalScrollIndicator={false}
       >
         {/* ── Marca ── */}
-        <View style={styles.topRow}>
+        <Animated.View
+          style={[
+            styles.topRow,
+            heroLogo && styles.topRowHero,
+            fadeTranslate(logoAnim, 8),
+          ]}
+        >
           {onBack ? (
             <Pressable
               onPress={onBack}
@@ -73,45 +140,71 @@ export default function AuthLayout({
             >
               <Ionicons name="chevron-back" size={20} color={colors.text} />
             </Pressable>
+          ) : heroLogo ? (
+            <View style={styles.heroBrand}>
+              <CenaculumLogo size={76} />
+              <Text style={[styles.wordmarkHero, { color: colors.text }]}>
+                Cenaculum
+              </Text>
+            </View>
           ) : (
             <View style={styles.brand}>
-              <View
-                style={[
-                  styles.monogram,
-                  { backgroundColor: colors.accentMuted },
-                ]}
-              >
-                <Text style={[styles.monogramLetter, { color: colors.accent }]}>
-                  C
-                </Text>
-              </View>
+              <CenaculumLogo size={40} />
               <Text style={[styles.wordmark, { color: colors.text }]}>
                 Cenaculum
               </Text>
             </View>
           )}
-        </View>
+        </Animated.View>
 
         {/* ── Título ── */}
-        <View style={styles.heading}>
+        <Animated.View
+          style={[
+            styles.heading,
+            heroLogo && styles.headingHero,
+            fadeTranslate(headingAnim, 12),
+          ]}
+        >
           <Text
             accessibilityRole="header"
-            style={[styles.title, { color: colors.text }]}
+            style={[
+              styles.title,
+              heroLogo && { textAlign: 'center' },
+              { color: colors.text },
+            ]}
           >
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            <Text
+              style={[
+                styles.subtitle,
+                heroLogo && { textAlign: 'center' },
+                { color: colors.textSecondary },
+              ]}
+            >
               {subtitle}
             </Text>
           ) : null}
-        </View>
+        </Animated.View>
 
         {/* ── Formulário ── */}
-        <View style={styles.form}>{children}</View>
+        <Animated.View
+          style={[
+            styles.form,
+            fadeTranslate(formAnim, 14),
+            { transform: [{ translateY: formAnim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }, { translateX: shakeX }] },
+          ]}
+        >
+          {children}
+        </Animated.View>
 
         {/* ── Rodapé ── */}
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer ? (
+          <Animated.View style={[styles.footer, fadeTranslate(formAnim, 10)]}>
+            {footer}
+          </Animated.View>
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -126,22 +219,27 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
   },
+  topRowHero: {
+    alignItems: 'center',
+    marginTop: Spacing.md,
+  },
+  heroBrand: {
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  wordmarkHero: {
+    fontSize: Typography.size['2xl'],
+    fontFamily: Typography.fontFamily.display,
+    letterSpacing: -0.3,
+  },
+  headingHero: {
+    marginTop: Spacing.lg,
+    alignItems: 'center',
+  },
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-  },
-  monogram: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monogramLetter: {
-    fontSize: Typography.size.xl,
-    fontFamily: Typography.fontFamily.display,
-    marginTop: -1,
   },
   wordmark: {
     fontSize: Typography.size.xl,

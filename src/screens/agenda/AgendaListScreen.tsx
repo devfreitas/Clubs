@@ -5,7 +5,6 @@ import {
   StyleSheet,
   FlatList,
   RefreshControl,
-  ActivityIndicator,
   Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -91,6 +90,7 @@ export default function AgendaListScreen({ navigation }: Props) {
   }, [tab, colors.accent]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async data fetch on mount/tab change
     loadAgenda();
   }, [loadAgenda]);
 

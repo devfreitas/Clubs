@@ -32,6 +32,7 @@ export default function LoginScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { initialize } = useAuthStore();
   const [authError, setAuthError] = useState<string | null>(null);
+  const [shakeCount, setShakeCount] = useState(0);
   const passRef = useRef<any>(null);
 
   const {
@@ -53,6 +54,7 @@ export default function LoginScreen({ navigation }: Props) {
           ? 'E-mail ou senha incorretos.'
           : error.message
       );
+      setShakeCount((c) => c + 1);
       return;
     }
 
@@ -65,6 +67,8 @@ export default function LoginScreen({ navigation }: Props) {
 
   return (
     <AuthLayout
+      heroLogo
+      shakeTrigger={shakeCount}
       title="Bem-vindo de volta"
       subtitle="Entre para acompanhar seus clubes, encontros e votações."
       footer={

@@ -28,7 +28,7 @@ interface InputProps extends TextInputProps {
 }
 
 // Usamos 'any' aqui porque os tipos internos de TextInput mudam entre versões do RN
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 const Input = forwardRef<any, InputProps>(
   (
     {

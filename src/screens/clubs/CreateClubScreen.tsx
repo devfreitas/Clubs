@@ -9,7 +9,7 @@ import {
   Pressable,
   Alert,
 } from 'react-native';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons } from '@expo/vector-icons';
@@ -63,15 +63,14 @@ export default function CreateClubScreen({ navigation }: Props) {
     control,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { type: 'Livro' },
   });
 
-  const currentType = watch('type');
-  const description = watch('description') ?? '';
+  const currentType = useWatch({ control, name: 'type' });
+  const description = useWatch({ control, name: 'description' }) ?? '';
 
   async function onSubmit(data: FormData) {
     setCustomError(null);

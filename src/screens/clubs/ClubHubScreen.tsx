@@ -227,6 +227,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
   }, [clubId, colors.accent]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async data fetch on mount/deps change
     loadClubData();
   }, [loadClubData]);
 
@@ -263,7 +264,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
         updated_at: new Date().toISOString(),
       });
       if (error) throw error;
-    } catch (err) {
+    } catch {
       Alert.alert('Erro', 'Não foi possível confirmar presença.');
       loadClubData();
     } finally {
@@ -762,7 +763,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 numberOfLines={3}
                 ellipsizeMode="tail"
               >
-                "{club.current_material}"
+                {`“${club.current_material}”`}
               </Text>
             </View>
           ) : (

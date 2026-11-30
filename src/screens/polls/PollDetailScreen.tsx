@@ -8,6 +8,8 @@ import {
   ActivityIndicator,
   Pressable,
   Alert,
+  Animated,
+  Easing,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO, isPast } from 'date-fns';
@@ -24,6 +26,42 @@ import Button from '../../components/ui/Button';
 interface OptionWithVotes extends PollOption {
   voteCount: number;
   percentage: number;
+}
+
+function AnimatedProgressBar({
+  percentage,
+  color,
+}: {
+  percentage: number;
+  color: string;
+}) {
+  const [anim] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: percentage,
+      duration: 450,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [anim, percentage]);
+
+  const width = anim.interpolate({
+    inputRange: [0, 100],
+    outputRange: ['0%', '100%'],
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.progressBar,
+        {
+          width,
+          backgroundColor: color,
+        },
+      ]}
+    />
+  );
 }
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'PollDetail'>;
@@ -126,6 +164,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
   }, [pollId, clubId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async data fetch on mount/param change
     loadPollData();
   }, [loadPollData]);
 
@@ -306,17 +345,10 @@ export default function PollDetailScreen({ route, navigation }: Props) {
                       },
                     ]}
                   >
-                    {/* Barra de progresso de fundo */}
-                    <View
-                      style={[
-                        styles.progressBar,
-                        {
-                          width: `${opt.percentage}%`,
-                          backgroundColor: isMyVote
-                            ? `${colors.accent}30`
-                            : `${colors.border}`,
-                        },
-                      ]}
+                    {/* Barra de progresso animada */}
+                    <AnimatedProgressBar
+                      percentage={opt.percentage}
+                      color={isMyVote ? `${colors.accent}30` : `${colors.border}`}
                     />
 
                     <View style={styles.resultContent}>

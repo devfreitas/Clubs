@@ -207,6 +207,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
   }, [clubId, userId, currentUser]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async data fetch on mount/deps change
     loadMemberData();
   }, [loadMemberData]);
 
@@ -214,15 +215,6 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
     setRefreshing(true);
     loadMemberData();
   };
-
-  function getInitials(name?: string | null): string {
-    if (!name) return 'M';
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    }
-    return parts[0][0].toUpperCase();
-  }
 
   function handleAdminAction() {
     if (!isViewerAdmin || isMe) return;
@@ -299,7 +291,6 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
   }
 
   const memberName = memberUser?.full_name || 'Membro do Clube';
-  const memberInitials = getInitials(memberUser?.full_name);
   const formattedJoined = joinedAt
     ? format(parseISO(joinedAt), "MMMM 'de' yyyy", { locale: ptBR })
     : null;
@@ -792,7 +783,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                     </View>
 
                     <Text style={[styles.messageContentText, { color: colors.text }]}>
-                      "{msg.content}"
+                      {`“${msg.content}”`}
                     </Text>
                   </View>
                 ))

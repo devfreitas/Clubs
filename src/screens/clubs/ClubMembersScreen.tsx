@@ -82,9 +82,10 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [clubId, user, colors.accent]);
+  }, [clubId, user]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async data fetch on mount/deps change
     loadMembers();
   }, [loadMembers]);
 

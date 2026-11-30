@@ -107,26 +107,25 @@ A atmosfera evoca o encontro em uma sala de leitura reservada. Cada tela prioriz
 A paleta é quente, nobre e contida, desenhada para longos períodos de leitura e contemplação sem fadiga visual.
 
 ### Primary
-- **Ouro Envelhecido** (`#C9A84C` dark / `#A07830` light): O acento primário. Representa distinção, foco e calor humano. Utilizado com estrita parcimônia em botões de ação principal, faixas de destaque e ícones de material ativo.
-- **Ouro Suavizado** (`rgba(201, 168, 76, 0.15)`): Halo translúcido para fundos de badges e estados secundários de destaque.
+- **Acento Principal** (`#C8BBAF` dark / `#4E5A52` light): Taupe claro no escuro e verde sálvia profundo no claro. Utilizado em ações primárias, abas ativas e indicadores de foco.
+- **Acento Suavizado** (`rgba(200,187,175,0.14)` dark / `rgba(78,90,82,0.12)` light): Halo translúcido para fundos de badges e estados secundários de destaque.
 
 ### Neutral
-- **Ébano Quente** (`#0F0D0B` dark): Fundo absoluto no modo escuro. Um preto com base em marrom tostado que evita a dureza fria do preto puro OLED `#000000`.
-- **Pergaminho Cru** (`#F5F0EB` light): Fundo base no modo claro. Remete a páginas de livros impressos e papel de alta gramatura.
-- **Superfície Base** (`#1A1714` dark / `#FFFFFF` light): Fundo de cards e contêineres estruturais.
-- **Superfície Elevada** (`#231F1B` dark / `#FDFBF8` light): Fundo de campos de entrada (inputs), caixas de diálogo e botões secundários.
-- **Borda Orgânica** (`#2C2825` dark / `#E8E0D6` light): Linhas delimitadoras sutis de 1px que definem a arquitetura sem gerar ruído.
-- **Texto Principal** (`#F2EDE7` dark / `#1C1A18` light): Branco linho e grafite profundo, calibrados para contraste legível e acolhedor.
-- **Texto Secundário** (`#9B9188` dark / `#6B6560` light): Metadados, rótulos auxiliares e contadores de membros.
-- **Texto Desabilitado** (`#5A5450` dark / `#B0A89E` light): Placeholders e estados inativos.
+- **Taupe Quente / Creme** (`#2F2C2A` dark / `#F4F1EA` light): Fundo base no modo escuro e pergaminho creme no modo claro.
+- **Superfície Base** (`#383431` dark / `#D9DED6` light): Fundo de cards, cabeçalhos e contêineres estruturais.
+- **Superfície Elevada** (`#423D39` dark / `#F4F1EA` light): Fundo de campos de entrada (inputs), folhas de papel e botões secundários.
+- **Borda Orgânica** (`#4F4742` dark / `#B7C2B3` light): Linhas delimitadoras sutis de 1px que definem a arquitetura sem gerar ruído.
+- **Texto Principal** (`#E7DED6` dark / `#262D28` light): Linho quente e grafite sálvia, calibrados para contraste legível e acolhedor.
+- **Texto Secundário** (`#A5968A` dark / `#4E5A52` light): Metadados, rótulos auxiliares e contadores de membros.
+- **Texto Desabilitado** (`#6E625B` dark / `#7D8A7A` light): Placeholders e estados inativos.
 
 ### Semantic
-- **Terracota / Vinho Erro** (`#A84C4C` dark / `#8B2E2E` light): Alertas de erro e cancelamento sem agressividade plástica.
-- **Verde Musgo Sucesso** (`#4CA86B` dark / `#2E6B45` light): Confirmações de presença e votos computados.
+- **Terracota / Vinho Erro** (`#C26A62` dark / `#8B2E2E` light): Alertas de erro e cancelamento sem agressividade plástica.
+- **Verde Musgo Sucesso** (`#7FB08A` dark / `#2E6B45` light): Confirmações de presença e votos computados.
 
 ### Named Rules
-**The Rarity of Gold Rule.** O acento Ouro Envelhecido nunca ocupa mais de 10% da área visual de qualquer tela. Sua força estética reside exclusivamente na raridade de aparição.
-**The No Pure Black Rule.** Fundos escuros jamais utilizam `#000000`. O fundo deve sempre carregar a calidez do ébano (`#0F0D0B`) para preservar o caráter acolhedor do clube.
+**The Restraint of Accent Rule.** O acento principal nunca ocupa mais de 10% da área visual de qualquer tela, preservando o protagonismo do conteúdo e das cores de cada clube.
+**The No Pure Black Rule.** Fundos escuros jamais utilizam `#000000`. O fundo deve sempre carregar a calidez do taupe (`#2F2C2A`) para preservar o caráter acolhedor do clube.
 
 ## Typography
 

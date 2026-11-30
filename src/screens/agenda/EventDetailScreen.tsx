@@ -105,6 +105,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
   }, [eventId, clubId, user, colors.accent]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async data fetch on mount/deps change
     loadEvent();
   }, [loadEvent]);
 

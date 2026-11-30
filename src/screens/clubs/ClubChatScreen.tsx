@@ -12,6 +12,7 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -19,8 +20,11 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
+import { readableOn } from '../../lib/colorUtils';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, ClubMessage } from '../../types';
+
+const PAGE_SIZE = 50;
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubChat'>;
 
@@ -33,7 +37,12 @@ export default function ClubChatScreen({ route, navigation }: Props) {
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [clubName, setClubName] = useState<string>('');
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [replyingTo, setReplyingTo] = useState<{
+    author: string;
+    excerpt: string;
+  } | null>(null);
   const [clubColor, setClubColor] = useState<string>(colors.accent);
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -42,7 +51,6 @@ export default function ClubChatScreen({ route, navigation }: Props) {
   // ── Carregar Mensagens Iniciais e Dados do Clube ──
   const loadInitialData = useCallback(async () => {
     try {
-      // 1. Dados do clube
       const { data: club } = await supabase
         .from('clubs')
         .select('name, color, created_by')
@@ -50,11 +58,10 @@ export default function ClubChatScreen({ route, navigation }: Props) {
         .single();
 
       if (club) {
-        setClubName(club.name);
+        navigation.setOptions({ title: club.name });
         if (club.color) setClubColor(club.color);
       }
 
-      // 2. Papel do usuário
       if (user) {
         const { data: member } = await supabase
           .from('club_members')
@@ -66,7 +73,6 @@ export default function ClubChatScreen({ route, navigation }: Props) {
         setIsAdmin(member?.role === 'admin' || club?.created_by === user.id);
       }
 
-      // 3. Mensagens (invertidas para lista de chat)
       const { data, error } = await supabase
         .from('messages')
         .select(`
@@ -79,18 +85,57 @@ export default function ClubChatScreen({ route, navigation }: Props) {
         `)
         .eq('club_id', clubId)
         .order('created_at', { ascending: false })
-        .limit(100);
+        .limit(PAGE_SIZE);
 
       if (error) throw error;
-      setMessages((data as unknown as ClubMessage[]) || []);
+      const list = (data as unknown as ClubMessage[]) || [];
+      setMessages(list);
+      setHasMore(list.length === PAGE_SIZE);
     } catch (err) {
       console.error('Erro ao carregar mensagens do chat:', err);
     } finally {
       setLoading(false);
     }
-  }, [clubId, user, colors.accent]);
+  }, [clubId, user, navigation]);
+
+  const loadOlderMessages = useCallback(async () => {
+    if (loadingMore || !hasMore || messages.length === 0) return;
+    const oldest = messages[messages.length - 1];
+    setLoadingMore(true);
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .select(`
+          id,
+          club_id,
+          user_id,
+          content,
+          created_at,
+          user:users (id, full_name, nickname, avatar_url)
+        `)
+        .eq('club_id', clubId)
+        .lt('created_at', oldest.created_at)
+        .order('created_at', { ascending: false })
+        .limit(PAGE_SIZE);
+
+      if (error) throw error;
+      const older = (data as unknown as ClubMessage[]) || [];
+      setHasMore(older.length === PAGE_SIZE);
+      if (older.length > 0) {
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          return [...prev, ...older.filter((m) => !seen.has(m.id))];
+        });
+      }
+    } catch (err) {
+      console.error('Erro ao carregar mensagens antigas:', err);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [clubId, hasMore, loadingMore, messages]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async initial data fetch on mount
     loadInitialData();
 
     // ── Inscrição em Tempo Real (Supabase Realtime) ──
@@ -152,48 +197,82 @@ export default function ClubChatScreen({ route, navigation }: Props) {
     const text = inputText.trim();
     if (!text || !user || sending) return;
 
+    const payloadContent = replyingTo
+      ? `> ${replyingTo.author}: ${replyingTo.excerpt}\n\n${text}`
+      : text;
+
     setSending(true);
     setInputText('');
+    const savedReply = replyingTo;
+    setReplyingTo(null);
 
     try {
       const { error } = await supabase.from('messages').insert({
         club_id: clubId,
         user_id: user.id,
-        content: text,
+        content: payloadContent,
       });
 
       if (error) throw error;
-    } catch (err) {
+    } catch {
       Alert.alert('Erro', 'Não foi possível enviar a mensagem.');
-      setInputText(text); // Restaura em caso de erro
+      setInputText(text);
+      setReplyingTo(savedReply);
     } finally {
       setSending(false);
     }
   }
 
-  // ── Excluir Mensagem ──
-  function handleDeleteMessage(msg: ClubMessage) {
+  // ── Ações da Mensagem (Responder, Copiar, Apagar) ──
+  function handleMessageActions(msg: ClubMessage, authorName: string) {
     const canDelete = msg.user_id === user?.id || isAdmin;
-    if (!canDelete) return;
+    const excerpt = msg.content.replace(/\s+/g, ' ').trim().slice(0, 80);
 
-    Alert.alert(
-      'Apagar Mensagem',
-      'Deseja apagar esta mensagem para todos os membros?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Apagar',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await supabase.from('messages').delete().eq('id', msg.id);
-            } catch {
-              Alert.alert('Erro', 'Não foi possível apagar a mensagem.');
-            }
-          },
+    const buttons: {
+      text: string;
+      style?: 'default' | 'cancel' | 'destructive';
+      onPress?: () => void;
+    }[] = [
+      {
+        text: 'Responder',
+        onPress: () => setReplyingTo({ author: authorName, excerpt }),
+      },
+      {
+        text: 'Copiar texto',
+        onPress: () => {
+          Clipboard.setStringAsync(msg.content).catch(() => {});
         },
-      ]
-    );
+      },
+    ];
+
+    if (canDelete) {
+      buttons.push({
+        text: 'Apagar',
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert(
+            'Apagar Mensagem',
+            'Deseja apagar esta mensagem para todos os membros?',
+            [
+              { text: 'Cancelar', style: 'cancel' },
+              {
+                text: 'Apagar',
+                style: 'destructive',
+                onPress: async () => {
+                  try {
+                    await supabase.from('messages').delete().eq('id', msg.id);
+                  } catch {
+                    Alert.alert('Erro', 'Não foi possível apagar a mensagem.');
+                  }
+                },
+              },
+            ]
+          ),
+      });
+    }
+
+    buttons.push({ text: 'Cancelar', style: 'cancel' });
+    Alert.alert(authorName, undefined, buttons);
   }
 
   if (loading) {
@@ -222,6 +301,15 @@ export default function ClubChatScreen({ route, navigation }: Props) {
         inverted
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
+        onEndReached={loadOlderMessages}
+        onEndReachedThreshold={0.3}
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={{ paddingVertical: Spacing.md, alignItems: 'center' }}>
+              <ActivityIndicator size="small" color={colors.accent} />
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <View
@@ -251,10 +339,15 @@ export default function ClubChatScreen({ route, navigation }: Props) {
           // O apelido só aparece aqui no chat; em todo o resto vale o nome.
           const authorName =
             item.user?.nickname?.trim() || item.user?.full_name || 'Membro';
+          const myInk = readableOn(clubColor, '#262D28', '#FFFFFF');
+
+          const quoteMatch = item.content.match(/^> ([^\n]+)\n\n([\s\S]*)$/);
+          const quoteLine = quoteMatch ? quoteMatch[1] : null;
+          const bodyText = quoteMatch ? quoteMatch[2] : item.content;
 
           return (
             <Pressable
-              onLongPress={() => handleDeleteMessage(item)}
+              onLongPress={() => handleMessageActions(item, authorName)}
               style={[
                 styles.messageRow,
                 isMine ? styles.myRow : styles.otherRow,
@@ -302,22 +395,44 @@ export default function ClubChatScreen({ route, navigation }: Props) {
                   </Pressable>
                 )}
 
+                {quoteLine ? (
+                  <View
+                    style={[
+                      styles.quoteBox,
+                      {
+                        borderLeftColor: isMine ? myInk : clubColor,
+                        backgroundColor: isMine
+                          ? 'rgba(0,0,0,0.12)'
+                          : colors.accentMuted,
+                      },
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={2}
+                      style={[
+                        styles.quoteText,
+                        { color: isMine ? myInk : colors.textSecondary },
+                      ]}
+                    >
+                      {quoteLine}
+                    </Text>
+                  </View>
+                ) : null}
+
                 <Text
                   style={[
                     styles.messageText,
-                    { color: isMine ? colors.onAccent : colors.text },
+                    { color: isMine ? myInk : colors.text },
                   ]}
                 >
-                  {item.content}
+                  {bodyText}
                 </Text>
 
                 <Text
                   style={[
                     styles.timeText,
                     {
-                      color: isMine
-                        ? `${colors.onAccent}A6`
-                        : colors.textSecondary,
+                      color: isMine ? `${myInk}B3` : colors.textSecondary,
                     },
                   ]}
                 >
@@ -328,6 +443,36 @@ export default function ClubChatScreen({ route, navigation }: Props) {
           );
         }}
       />
+
+      {/* ── Barra de Resposta ── */}
+      {replyingTo ? (
+        <View
+          style={[
+            styles.replyBar,
+            { backgroundColor: colors.surface, borderTopColor: colors.border },
+          ]}
+        >
+          <View style={[styles.replyBarLine, { backgroundColor: clubColor }]} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.replyAuthor, { color: clubColor }]}>
+              Respondendo a {replyingTo.author}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[styles.replyExcerpt, { color: colors.textSecondary }]}
+            >
+              {replyingTo.excerpt}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setReplyingTo(null)}
+            hitSlop={8}
+            accessibilityLabel="Cancelar resposta"
+          >
+            <Ionicons name="close" size={18} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+      ) : null}
 
       {/* ── Barra de Input Inferior ── */}
       <View
@@ -451,6 +596,39 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.xs - 1,
     fontFamily: Typography.fontFamily.bodyBold,
     marginBottom: 1,
+  },
+  quoteBox: {
+    borderLeftWidth: 2,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+    marginBottom: 2,
+  },
+  quoteText: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.body,
+    fontStyle: 'italic',
+  },
+  replyBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  replyBarLine: {
+    width: 3,
+    height: 28,
+    borderRadius: 2,
+  },
+  replyAuthor: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+  },
+  replyExcerpt: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.body,
   },
   messageText: {
     fontSize: Typography.size.md - 1,
