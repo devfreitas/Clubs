@@ -1,5 +1,14 @@
-import React, { useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  Animated,
+  Easing,
+  BackHandler,
+  AccessibilityInfo,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -30,7 +39,7 @@ const schema = z
       .min(8, 'Mínimo de 8 caracteres')
       .regex(/[A-Z]/, 'Inclua ao menos uma letra maiúscula')
       .regex(/[0-9]/, 'Inclua ao menos um número'),
-    confirm_password: z.string(),
+    confirm_password: z.string().min(1, 'Repita a senha'),
   })
   .refine((v) => v.password === v.confirm_password, {
     message: 'As senhas não coincidem',
@@ -38,6 +47,7 @@ const schema = z
   });
 
 type FormData = z.infer<typeof schema>;
+type Field = keyof FormData;
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
@@ -48,24 +58,124 @@ const PASSWORD_RULES: { label: string; test: (v: string) => boolean }[] = [
   { label: 'Um número', test: (v) => /[0-9]/.test(v) },
 ];
 
+/** Uma pergunta por tela. */
+const STEPS: { field: Field; prompt: string; help: string }[] = [
+  {
+    field: 'full_name',
+    prompt: 'Como podemos te chamar?',
+    help: 'É assim que os outros membros vão te ver.',
+  },
+  {
+    field: 'email',
+    prompt: 'Qual é o seu e-mail?',
+    help: 'Você vai usar para entrar na sua conta.',
+  },
+  {
+    field: 'password',
+    prompt: 'Crie uma senha',
+    help: 'Escolha algo que só você saiba.',
+  },
+  {
+    field: 'confirm_password',
+    prompt: 'Confirme a senha',
+    help: 'Digite a mesma senha mais uma vez.',
+  },
+];
+const LAST = STEPS.length - 1;
+const SHIFT = 28; // deslocamento horizontal da transição
+
 // ─── Componente ──────────────────────────────────────────────────────────────
 
 export default function RegisterScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { initialize } = useAuthStore();
   const [authError, setAuthError] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
+  const [shake, setShake] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
 
-  const emailRef = useRef<any>(null);
-  const passRef = useRef<any>(null);
-  const confRef = useRef<any>(null);
+  const busy = useRef(false);
+  const [fade] = useState(() => new Animated.Value(1));
+  const [slide] = useState(() => new Animated.Value(0));
 
   const {
     control,
     handleSubmit,
+    trigger,
+    getValues,
+    setError,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+    mode: 'onTouched',
+    defaultValues: { full_name: '', email: '', password: '', confirm_password: '' },
+  });
 
   const passwordValue = useWatch({ control, name: 'password' }) ?? '';
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
+  }, []);
+
+  // ── Transição entre etapas: sai deslizando, entra do lado oposto ──
+  function go(to: number) {
+    if (busy.current || to === step || to < 0 || to > LAST) return;
+    busy.current = true;
+    const dir = to > step ? 1 : -1;
+
+    if (reduceMotion) {
+      setStep(to);
+      busy.current = false;
+      return;
+    }
+
+    Animated.parallel([
+      Animated.timing(fade, {
+        toValue: 0,
+        duration: 110,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(slide, {
+        toValue: -dir * SHIFT,
+        duration: 110,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setStep(to);
+      slide.setValue(dir * SHIFT);
+      Animated.parallel([
+        Animated.timing(fade, {
+          toValue: 1,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(slide, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        busy.current = false;
+      });
+    });
+  }
+
+  // Botão físico de voltar do Android volta uma etapa
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (step > 0 && navigation.isFocused()) {
+        go(step - 1);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, reduceMotion, navigation]);
 
   async function onSubmit(data: FormData) {
     setAuthError(null);
@@ -80,7 +190,10 @@ export default function RegisterScreen({ navigation }: Props) {
 
     if (error) {
       if (error.message.includes('already registered')) {
-        setAuthError('Este e-mail já está cadastrado.');
+        // Volta para a etapa do e-mail, onde o problema está
+        setError('email', { message: 'Este e-mail já está cadastrado.' });
+        setShake((n) => n + 1);
+        go(1);
       } else if (error.message.toLowerCase().includes('rate limit')) {
         setAuthError(
           'Limite de envio de e-mails do Supabase atingido. Desative a opção "Confirm email" no painel do Supabase para liberar o cadastro imediato.'
@@ -94,14 +207,173 @@ export default function RegisterScreen({ navigation }: Props) {
     await initialize();
   }
 
-  const submit = () => {
-    void handleSubmit(onSubmit)();
-  };
+  async function next() {
+    if (busy.current || isSubmitting) return;
+    const field = STEPS[step].field;
+
+    let ok = await trigger(field);
+    if (ok && field === 'confirm_password') {
+      const { password, confirm_password } = getValues();
+      if (password !== confirm_password) {
+        setError('confirm_password', { message: 'As senhas não coincidem' });
+        ok = false;
+      }
+    }
+    if (!ok) {
+      setShake((n) => n + 1);
+      return;
+    }
+
+    if (step < LAST) {
+      go(step + 1);
+    } else {
+      void handleSubmit(onSubmit)();
+    }
+  }
+
+  function back() {
+    if (step > 0) go(step - 1);
+  }
+
+  const cfg = STEPS[step];
+
+  function renderField() {
+    switch (cfg.field) {
+      case 'full_name':
+        return (
+          <Controller
+            key="full_name"
+            control={control}
+            name="full_name"
+            render={({ field: { onChange, onBlur, value } }) => (
+              <Input
+                autoFocus
+                label="Nome completo"
+                icon="person-outline"
+                placeholder="Seu nome e sobrenome"
+                autoCapitalize="words"
+                autoComplete="name"
+                textContentType="name"
+                returnKeyType="next"
+                onSubmitEditing={next}
+                onChangeText={onChange}
+                onBlur={onBlur}
+                value={value}
+                error={errors.full_name?.message}
+              />
+            )}
+          />
+        );
+      case 'email':
+        return (
+          <Controller
+            key="email"
+            control={control}
+            name="email"
+            render={({ field: { onChange, onBlur, value } }) => (
+              <Input
+                autoFocus
+                label="E-mail"
+                icon="mail-outline"
+                placeholder="voce@email.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                onSubmitEditing={next}
+                onChangeText={onChange}
+                onBlur={onBlur}
+                value={value}
+                error={errors.email?.message}
+              />
+            )}
+          />
+        );
+      case 'password':
+        return (
+          <View key="password" style={styles.passwordGroup}>
+            <Controller
+              control={control}
+              name="password"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  autoFocus
+                  label="Senha"
+                  icon="lock-closed-outline"
+                  placeholder="Crie uma senha"
+                  passwordToggle
+                  autoCapitalize="none"
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  returnKeyType="next"
+                  onSubmitEditing={next}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  value={value}
+                  // A lista abaixo já explica o que falta; aqui só marcamos a borda.
+                  invalid={!!errors.password}
+                />
+              )}
+            />
+            <View style={styles.rules}>
+              {PASSWORD_RULES.map((rule) => {
+                const met = rule.test(passwordValue);
+                return (
+                  <View key={rule.label} style={styles.ruleRow}>
+                    <Ionicons
+                      name={met ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={16}
+                      color={met ? colors.success : colors.textDisabled}
+                    />
+                    <Text
+                      style={[
+                        styles.ruleText,
+                        { color: met ? colors.text : colors.textSecondary },
+                      ]}
+                    >
+                      {rule.label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        );
+      case 'confirm_password':
+        return (
+          <Controller
+            key="confirm_password"
+            control={control}
+            name="confirm_password"
+            render={({ field: { onChange, onBlur, value } }) => (
+              <Input
+                autoFocus
+                label="Confirmar senha"
+                icon="lock-closed-outline"
+                placeholder="Repita a senha"
+                passwordToggle
+                autoCapitalize="none"
+                autoComplete="new-password"
+                textContentType="newPassword"
+                returnKeyType="done"
+                onSubmitEditing={next}
+                onChangeText={onChange}
+                onBlur={onBlur}
+                value={value}
+                error={errors.confirm_password?.message}
+              />
+            )}
+          />
+        );
+    }
+  }
 
   return (
     <AuthLayout
       title="Crie sua conta"
-      subtitle="Leva menos de um minuto. Depois é só criar um clube ou entrar com um convite."
+      shakeTrigger={shake}
       footer={
         <>
           <Text style={[styles.footerText, { color: colors.textSecondary }]}>
@@ -118,137 +390,88 @@ export default function RegisterScreen({ navigation }: Props) {
         </>
       }
     >
-      <Controller
-        control={control}
-        name="full_name"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <Input
-            label="Nome completo"
-            icon="person-outline"
-            placeholder="Como os outros membros vão te ver"
-            autoCapitalize="words"
-            autoComplete="name"
-            textContentType="name"
-            returnKeyType="next"
-            onSubmitEditing={() => emailRef.current?.focus()}
-            onChangeText={onChange}
-            onBlur={onBlur}
-            value={value}
-            error={errors.full_name?.message}
-          />
-        )}
-      />
-
-      <Controller
-        control={control}
-        name="email"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <Input
-            ref={emailRef}
-            label="E-mail"
-            icon="mail-outline"
-            placeholder="voce@email.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="emailAddress"
-            returnKeyType="next"
-            onSubmitEditing={() => passRef.current?.focus()}
-            onChangeText={onChange}
-            onBlur={onBlur}
-            value={value}
-            error={errors.email?.message}
-          />
-        )}
-      />
-
-      <View style={styles.passwordGroup}>
-        <Controller
-          control={control}
-          name="password"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <Input
-              ref={passRef}
-              label="Senha"
-              icon="lock-closed-outline"
-              placeholder="Crie uma senha"
-              passwordToggle
-              autoCapitalize="none"
-              autoComplete="new-password"
-              textContentType="newPassword"
-              returnKeyType="next"
-              onSubmitEditing={() => confRef.current?.focus()}
-              onChangeText={onChange}
-              onBlur={onBlur}
-              value={value}
-              // A lista abaixo já explica o que falta; aqui só marcamos a borda.
-              invalid={!!errors.password}
-            />
-          )}
-        />
-
-        <View style={styles.rules}>
-          {PASSWORD_RULES.map((rule) => {
-            const met = rule.test(passwordValue);
-            return (
-              <View key={rule.label} style={styles.ruleRow}>
-                <Ionicons
-                  name={met ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={16}
-                  color={met ? colors.success : colors.textDisabled}
-                />
-                <Text
-                  style={[
-                    styles.ruleText,
-                    { color: met ? colors.text : colors.textSecondary },
-                  ]}
-                >
-                  {rule.label}
-                </Text>
-              </View>
-            );
-          })}
+      {/* Progresso */}
+      <View style={styles.progressRow}>
+        <View style={styles.backSlot}>
+          {step > 0 ? (
+            <Pressable
+              onPress={back}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Voltar para a etapa anterior"
+              style={({ pressed }) => [
+                styles.backBtn,
+                {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.border,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="chevron-back" size={18} color={colors.text} />
+            </Pressable>
+          ) : null}
         </View>
+
+        <View
+          style={styles.segments}
+          accessible
+          accessibilityLabel={`Etapa ${step + 1} de ${STEPS.length}`}
+        >
+          {STEPS.map((s, i) => (
+            <View
+              key={s.field}
+              style={[
+                styles.segment,
+                { backgroundColor: i <= step ? colors.accent : colors.border },
+              ]}
+            />
+          ))}
+        </View>
+
+        <Text style={[styles.counter, { color: colors.textSecondary }]}>
+          {step + 1}/{STEPS.length}
+        </Text>
       </View>
 
-      <Controller
-        control={control}
-        name="confirm_password"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <Input
-            ref={confRef}
-            label="Confirmar senha"
-            icon="lock-closed-outline"
-            placeholder="Repita a senha"
-            passwordToggle
-            autoCapitalize="none"
-            autoComplete="new-password"
-            textContentType="newPassword"
-            returnKeyType="done"
-            onSubmitEditing={submit}
-            onChangeText={onChange}
-            onBlur={onBlur}
-            value={value}
-            error={errors.confirm_password?.message}
-          />
-        )}
-      />
+      {/* Etapa atual */}
+      <Animated.View
+        style={[
+          styles.stepBox,
+          { opacity: fade, transform: [{ translateX: slide }] },
+        ]}
+      >
+        <View style={styles.promptBox}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.prompt, { color: colors.text }]}
+          >
+            {cfg.prompt}
+          </Text>
+          <Text style={[styles.help, { color: colors.textSecondary }]}>
+            {cfg.help}
+          </Text>
+        </View>
 
-      {authError ? <AuthErrorBox message={authError} /> : null}
+        {renderField()}
+
+        {authError ? <AuthErrorBox message={authError} /> : null}
+      </Animated.View>
 
       <Button
-        label="Criar conta"
-        onPress={submit}
+        label={step === LAST ? 'Criar conta' : 'Continuar'}
+        onPress={next}
         loading={isSubmitting}
         size="lg"
         style={styles.cta}
       />
 
-      <Text style={[styles.terms, { color: colors.textSecondary }]}>
-        Ao criar uma conta você concorda com os nossos Termos de Uso e
-        Política de Privacidade.
-      </Text>
+      {step === LAST ? (
+        <Text style={[styles.terms, { color: colors.textSecondary }]}>
+          Ao criar uma conta você concorda com os nossos Termos de Uso e
+          Política de Privacidade.
+        </Text>
+      ) : null}
     </AuthLayout>
   );
 }
@@ -256,8 +479,60 @@ export default function RegisterScreen({ navigation }: Props) {
 // ─── Estilos ─────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  progressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    minHeight: 36,
+  },
+  backSlot: {
+    width: 36,
+    height: 36,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segments: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  segment: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+  },
+  counter: {
+    width: 36,
+    textAlign: 'right',
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodyMedium,
+    fontVariant: ['tabular-nums'],
+  },
+  stepBox: {
+    gap: Spacing.xl,
+    paddingTop: Spacing.sm,
+  },
+  promptBox: {
+    gap: Spacing.xs,
+  },
+  prompt: {
+    fontSize: Typography.size['2xl'],
+    fontFamily: Typography.fontFamily.display,
+    lineHeight: Typography.size['2xl'] * Typography.lineHeight.tight,
+  },
+  help: {
+    fontSize: Typography.size.md,
+    fontFamily: Typography.fontFamily.body,
+    lineHeight: Typography.size.md * Typography.lineHeight.normal,
+  },
   passwordGroup: {
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
   rules: {
     gap: Spacing.xs,

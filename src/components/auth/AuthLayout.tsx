@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import CenaculumLogo from '../ui/CenaculumLogo';
+import { registerIntroTarget } from '../../lib/introTarget';
 
 interface AuthLayoutProps {
   title: string;
@@ -46,6 +47,22 @@ export default function AuthLayout({
 }: AuthLayoutProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // A abertura animada "pousa" o emblema exatamente sobre esta logo.
+  const logoRef = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(
+    () =>
+      registerIntroTarget(
+        () =>
+          new Promise((resolve) => {
+            const node = logoRef.current;
+            if (!node) return resolve(null);
+            node.measureInWindow((x, y, width, height) =>
+              resolve(width > 0 ? { x, y, width, height } : null)
+            );
+          })
+      ),
+    []
+  );
 
   const [logoAnim] = useState(() => new Animated.Value(0));
   const [headingAnim] = useState(() => new Animated.Value(0));
@@ -142,14 +159,18 @@ export default function AuthLayout({
             </Pressable>
           ) : heroLogo ? (
             <View style={styles.heroBrand}>
-              <CenaculumLogo size={76} />
+              <View ref={logoRef} collapsable={false}>
+                <CenaculumLogo size={76} />
+              </View>
               <Text style={[styles.wordmarkHero, { color: colors.text }]}>
                 Cenaculum
               </Text>
             </View>
           ) : (
             <View style={styles.brand}>
-              <CenaculumLogo size={40} />
+              <View ref={logoRef} collapsable={false}>
+                <CenaculumLogo size={40} />
+              </View>
               <Text style={[styles.wordmark, { color: colors.text }]}>
                 Cenaculum
               </Text>

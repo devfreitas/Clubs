@@ -7,7 +7,6 @@ import {
   ScrollView,
   TextInput,
   Share,
-  useWindowDimensions,
   RefreshControl,
   Pressable,
   Alert,
@@ -21,11 +20,9 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
-import { Typography, Spacing, Radius } from '../../constants/theme';
+import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
 import type { ProfileStackParamList, Note } from '../../types';
 import { useClubsStore } from '../../store/clubsStore';
-import Button from '../../components/ui/Button';
-import ScreenHeader from '../../components/ui/ScreenHeader';
 import Skeleton from '../../components/ui/Skeleton';
 import NotePaperCard from '../../components/notes/NotePaperCard';
 import { noteExcerpt, noteToPlainText } from '../../lib/noteText';
@@ -45,7 +42,6 @@ export default function NotesListScreen({ route, navigation }: Props) {
   const [prevClubId, setPrevClubId] = useState(route.params?.clubId);
   const { colors } = useTheme();
   const { user } = useAuthStore();
-  const { width: screenW } = useWindowDimensions();
 
   if (route.params?.clubId !== prevClubId) {
     setPrevClubId(route.params?.clubId);
@@ -194,7 +190,24 @@ export default function NotesListScreen({ route, navigation }: Props) {
   const pinnedNotes = visibleNotes.filter((n) => n.pinned);
   const otherNotes = visibleNotes.filter((n) => !n.pinned);
   const activeClub = clubs.find((c) => c.id === filter);
-  const heroW = Math.min(310, screenW - Spacing.xl * 2 - 24);
+
+  type Row =
+    | { kind: 'label'; key: string; text: string }
+    | { kind: 'note'; key: string; note: Note };
+
+  // Fixadas primeiro; os rótulos só aparecem quando há as duas seções
+  const rows: Row[] = [];
+  if (pinnedNotes.length > 0 && otherNotes.length > 0) {
+    rows.push({ kind: 'label', key: 'l-pinned', text: 'Fixadas' });
+  }
+  pinnedNotes.forEach((n) => rows.push({ kind: 'note', key: n.id, note: n }));
+  if (pinnedNotes.length > 0 && otherNotes.length > 0) {
+    rows.push({ kind: 'label', key: 'l-others', text: 'Outras' });
+  }
+  otherNotes.forEach((n) => rows.push({ kind: 'note', key: n.id, note: n }));
+
+  const hasClubNotes = notes.some((n) => n.club_id);
+  const showFilters = clubs.length > 0 && (hasClubNotes || filter !== 'all');
 
   const selectFilter = (key: Filter) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -203,72 +216,42 @@ export default function NotesListScreen({ route, navigation }: Props) {
 
   const renderEmptyState = () => {
     if (loading) return null;
+    const noNotesAtAll = notes.length === 0;
     return (
-      <View
-        style={[
-          styles.emptyCard,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
+      <View style={styles.empty}>
         <View
-          style={[
-            styles.emptyIconCircle,
-            { backgroundColor: colors.accentMuted },
-          ]}
+          style={[styles.emptyIcon, { backgroundColor: colors.accentMuted }]}
         >
-          <Ionicons
-            name="document-text-outline"
-            size={34}
-            color={colors.accent}
-          />
+          <Ionicons name="document-text-outline" size={32} color={colors.accent} />
         </View>
         <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          {notes.length === 0 ? 'Nenhuma anotação ainda' : 'Nada por aqui'}
+          {noNotesAtAll ? 'Seu caderno está vazio' : 'Nada por aqui'}
         </Text>
         <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-          {notes.length === 0
-            ? 'Suas anotações são particulares. Guarde reflexões, citações e pautas vinculadas aos seus clubes.'
+          {noNotesAtAll
+            ? 'Anote reflexões, citações e pautas. Só você vê, e dá para ligar cada nota a um clube.'
             : activeClub
-            ? `Você ainda não tem anotações vinculadas a ${activeClub.name}.`
+            ? `Você ainda não tem anotações em ${activeClub.name}.`
             : normalizedQuery
             ? 'Nenhuma anotação corresponde à busca.'
             : 'Nenhuma anotação neste filtro.'}
         </Text>
-        <Button
-          label={notes.length === 0 ? 'Criar primeira anotação' : 'Nova anotação'}
-          onPress={createNote}
-          leftIcon={<Ionicons name="add" size={18} color={colors.onAccent} />}
-          style={{ width: '100%', marginTop: Spacing.sm }}
-        />
       </View>
     );
   };
 
-  const header = (
-    <View>
-      <ScreenHeader
-        eyebrow="Seu caderno"
-        title="Minhas Anotações"
-        safeArea={false}
-        right={
-          <Pressable
-            onPress={createNote}
-            accessibilityRole="button"
-            accessibilityLabel="Nova anotação"
-            style={({ pressed }) => [
-              styles.headerAddBtn,
-              { backgroundColor: colors.accent, opacity: pressed ? 0.85 : 1 },
-            ]}
-          >
-            <Ionicons name="add" size={18} color={colors.onAccent} />
-            <Text style={[styles.headerAddText, { color: colors.onAccent }]}>
-              Nova
-            </Text>
-          </Pressable>
-        }
-      />
+  const filters: { key: Filter; label: string; color: string | null }[] = [
+    { key: 'all', label: 'Todas', color: null },
+    { key: 'none', label: 'Pessoais', color: null },
+    ...clubs.map((c) => ({
+      key: c.id,
+      label: c.name,
+      color: c.color || colors.accent,
+    })),
+  ];
 
-      {/* Busca */}
+  const header = (
+    <View style={styles.header}>
       {notes.length > 0 ? (
         <View
           style={[
@@ -276,14 +259,15 @@ export default function NotesListScreen({ route, navigation }: Props) {
             { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
           ]}
         >
-          <Ionicons name="search-outline" size={17} color={colors.textSecondary} />
+          <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Buscar por título, trecho ou post-it…"
+            placeholder="Buscar anotações"
             placeholderTextColor={colors.textDisabled}
             style={[styles.searchInput, { color: colors.text }]}
             returnKeyType="search"
+            accessibilityLabel="Buscar anotações"
           />
           {searchQuery.length > 0 ? (
             <Pressable
@@ -297,108 +281,52 @@ export default function NotesListScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      {/* Filtro por clube */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterScroll}
-        contentContainerStyle={styles.filterRow}
-      >
-        {[
-          { key: 'all', label: 'Todas', color: null as string | null },
-          { key: 'none', label: 'Sem clube', color: null },
-          ...clubs.map((c) => ({
-            key: c.id,
-            label: c.name,
-            color: c.color || colors.accent,
-          })),
-        ].map((f) => {
-          const active = filter === f.key;
-          return (
-            <Pressable
-              key={f.key}
-              onPress={() => selectFilter(f.key)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: active }}
-              style={[
-                styles.filterChip,
-                {
-                  backgroundColor: active
-                    ? colors.accent
-                    : colors.surfaceElevated,
-                  borderColor: active ? colors.accent : colors.border,
-                },
-              ]}
-            >
-              {f.color ? (
-                <View
-                  style={[styles.filterDot, { backgroundColor: f.color }]}
-                />
-              ) : null}
-              <Text
-                numberOfLines={1}
+      {showFilters ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filterRow}
+        >
+          {filters.map((f) => {
+            const active = filter === f.key;
+            return (
+              <Pressable
+                key={f.key}
+                onPress={() => selectFilter(f.key)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
                 style={[
-                  styles.filterText,
-                  { color: active ? colors.onAccent : colors.text },
+                  styles.filterChip,
+                  {
+                    backgroundColor: active ? colors.accent : 'transparent',
+                    borderColor: active ? colors.accent : colors.border,
+                  },
                 ]}
               >
-                {f.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+                {f.color ? (
+                  <View style={[styles.filterDot, { backgroundColor: f.color }]} />
+                ) : null}
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.filterText,
+                    { color: active ? colors.onAccent : colors.text },
+                  ]}
+                >
+                  {f.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
 
       {loading ? (
         <View style={{ gap: Spacing.md }}>
-          <Skeleton height={116} borderRadius={Radius.lg} />
-          <Skeleton height={116} borderRadius={Radius.lg} />
-          <Skeleton height={116} borderRadius={Radius.lg} />
-        </View>
-      ) : null}
-
-      {!loading && pinnedNotes.length > 0 ? (
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <Ionicons name="pin" size={13} color={colors.accent} />
-            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-              FIXADAS
-            </Text>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={heroW + Spacing.md}
-            decelerationRate="fast"
-            contentContainerStyle={{ gap: Spacing.md, paddingRight: Spacing.md }}
-          >
-            {pinnedNotes.map((n) => (
-              <NotePaperCard
-                key={n.id}
-                note={n}
-                hero
-                width={heroW}
-                onPress={() => openNote(n)}
-                onLongPress={() => openOptions(n)}
-              />
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-
-      {!loading && otherNotes.length > 0 ? (
-        <View style={styles.sectionHead}>
-          <Ionicons
-            name="albums-outline"
-            size={13}
-            color={colors.textSecondary}
-          />
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-            {pinnedNotes.length > 0 ? 'OUTRAS ANOTAÇÕES' : 'ANOTAÇÕES'}
-          </Text>
-          <Text style={[styles.hint, { color: colors.textDisabled }]}>
-            segure para opções
-          </Text>
+          <Skeleton height={104} borderRadius={Radius.lg} />
+          <Skeleton height={104} borderRadius={Radius.lg} />
+          <Skeleton height={104} borderRadius={Radius.lg} />
         </View>
       ) : null}
     </View>
@@ -407,9 +335,10 @@ export default function NotesListScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
-        data={loading ? [] : otherNotes}
-        keyExtractor={(item) => item.id}
+        data={loading ? [] : rows}
+        keyExtractor={(item) => item.key}
         contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -420,19 +349,37 @@ export default function NotesListScreen({ route, navigation }: Props) {
         }
         ListHeaderComponent={header}
         ItemSeparatorComponent={() => <View style={{ height: Spacing.md }} />}
-        renderItem={({ item }) => (
-          <NotePaperCard
-            note={item}
-            onPress={() => openNote(item)}
-            onLongPress={() => openOptions(item)}
-          />
-        )}
+        renderItem={({ item }) =>
+          item.kind === 'label' ? (
+            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+              {item.text}
+            </Text>
+          ) : (
+            <NotePaperCard
+              note={item.note}
+              onPress={() => openNote(item.note)}
+              onMore={() => openOptions(item.note)}
+            />
+          )
+        }
         ListEmptyComponent={
-          !loading && visibleNotes.length === 0
-            ? (renderEmptyState() ?? undefined)
-            : undefined
+          !loading && visibleNotes.length === 0 ? renderEmptyState() ?? undefined : undefined
         }
       />
+
+      {/* Botão flutuante: ação principal da tela */}
+      <Pressable
+        onPress={createNote}
+        accessibilityRole="button"
+        accessibilityLabel="Nova anotação"
+        style={({ pressed }) => [
+          styles.fab,
+          Shadow.md,
+          { backgroundColor: colors.accent, opacity: pressed ? 0.88 : 1 },
+        ]}
+      >
+        <Ionicons name="add" size={28} color={colors.onAccent} />
+      </Pressable>
     </View>
   );
 }
@@ -441,29 +388,22 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   listContent: {
     paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing['4xl'],
+    paddingTop: Spacing.sm,
+    paddingBottom: 112, // espaço para o botão flutuante
+    flexGrow: 1,
   },
-  headerAddBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    minHeight: 40,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
-  },
-  headerAddText: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.bodySemiBold,
+  header: {
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    minHeight: 46,
+    minHeight: 48,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
     borderWidth: 1,
-    marginBottom: Spacing.md,
   },
   searchInput: {
     flex: 1,
@@ -472,8 +412,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   filterScroll: {
-    marginBottom: Spacing.xl,
     marginHorizontal: -Spacing.xl,
+    flexGrow: 0,
   },
   filterRow: {
     gap: Spacing.sm,
@@ -483,7 +423,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 38,
+    minHeight: 36,
     maxWidth: 200,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.full,
@@ -494,50 +434,45 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodyMedium,
   },
-  section: { marginBottom: Spacing.xl },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: Spacing.md,
-  },
   sectionLabel: {
-    fontSize: 11,
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodySemiBold,
-    letterSpacing: 1.4,
+    letterSpacing: 0.4,
+    marginTop: Spacing.xs,
   },
-  hint: {
-    marginLeft: 'auto',
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.body,
-  },
-  emptyCard: {
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    padding: Spacing['2xl'],
+  empty: {
     alignItems: 'center',
-    marginTop: Spacing.md,
+    paddingTop: Spacing['3xl'],
+    paddingHorizontal: Spacing.xl,
+    gap: Spacing.sm,
   },
-  emptyIconCircle: {
-    width: 72,
-    height: 72,
+  emptyIcon: {
+    width: 68,
+    height: 68,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.sm,
   },
   emptyTitle: {
-    fontSize: Typography.size['2xl'],
+    fontSize: Typography.size.xl,
     fontFamily: Typography.fontFamily.display,
     textAlign: 'center',
-    marginBottom: Spacing.sm,
   },
   emptySubtitle: {
     fontSize: Typography.size.md,
     fontFamily: Typography.fontFamily.body,
     textAlign: 'center',
     lineHeight: Typography.size.md * 1.5,
-    paddingHorizontal: Spacing.sm,
-    marginBottom: Spacing.md,
+  },
+  fab: {
+    position: 'absolute',
+    right: Spacing.xl,
+    bottom: Spacing.xl,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

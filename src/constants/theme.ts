@@ -105,3 +105,23 @@ export const Shadow = {
     elevation: 10,
   },
 } as const;
+
+/**
+ * Linguagem de movimento do app.
+ * As curvas são cubic-bezier (use com `Easing.bezier(...Motion.easing.emphasized)`).
+ * "emphasized" é a curva padrão do Material 3; "standard" serve para mudanças pequenas.
+ */
+export const Motion = {
+  duration: {
+    fast: 150,
+    base: 250,
+    slow: 400,
+    emphasized: 500,
+  },
+  easing: {
+    emphasized: [0.2, 0, 0, 1],
+    standard: [0.4, 0, 0.2, 1],
+    accelerate: [0.3, 0, 1, 1],
+    pen: [0.45, 0, 0.2, 1],
+  },
+} as const;

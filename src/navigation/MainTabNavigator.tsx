@@ -87,7 +87,7 @@ export default function MainTabNavigator() {
         component={ClubsNavigator}
         options={{
           title: 'Clubes',
-          tabBarIcon: tabIcon('library', 'library-outline'),
+          tabBarIcon: tabIcon('people', 'people-outline'),
         }}
       />
       <Tab.Screen

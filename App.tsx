@@ -21,6 +21,10 @@ import { useAuthStore } from './src/store/authStore';
 import { ThemeProvider, useTheme } from './src/hooks/useTheme';
 import RootNavigator from './src/navigation/RootNavigator';
 import IntroAnimation from './src/components/ui/IntroAnimation';
+import { markIntroSeen, readIntroMode } from './src/lib/introSeen';
+import appConfig from './app.json';
+
+const APP_VERSION = appConfig.expo.version;
 import { supabase } from './src/lib/supabase';
 import { USER_PUBLIC_COLUMNS } from './src/lib/userColumns';
 
@@ -30,7 +34,9 @@ SplashScreen.preventAutoHideAsync();
 function AppContent() {
   const { isDark, colors } = useTheme();
   const { initialize, setUser } = useAuthStore();
+  const isInitialized = useAuthStore((st) => st.isInitialized);
   const [showIntro, setShowIntro] = useState(true);
+  const [introMode, setIntroMode] = useState<'full' | 'short' | null>(null);
 
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -41,11 +47,21 @@ function AppContent() {
     Lora_700Bold,
   });
 
+  // Primeira abertura (ou após atualizar): animação completa. Depois: versão curta.
   useEffect(() => {
-    if (fontsLoaded) {
+    readIntroMode(APP_VERSION).then((mode) => {
+      setIntroMode(mode);
+      void markIntroSeen(APP_VERSION);
+    });
+  }, []);
+
+  // A abertura nativa só sai quando o primeiro quadro da animação já está na tela
+  // (mesma placa, mesmo lugar): sem piscada. Sem animação, sai direto.
+  useEffect(() => {
+    if (fontsLoaded && !showIntro) {
       SplashScreen.hideAsync();
     }
-  }, [fontsLoaded]);
+  }, [fontsLoaded, showIntro]);
 
   useEffect(() => {
     initialize();
@@ -97,7 +113,16 @@ function AppContent() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <RootNavigator />
     </NavigationContainer>
-    {showIntro ? <IntroAnimation onDone={() => setShowIntro(false)} /> : null}
+    {showIntro && introMode ? (
+      <IntroAnimation
+        ready={isInitialized}
+        mode={introMode}
+        onFirstFrame={() => {
+          SplashScreen.hideAsync();
+        }}
+        onDone={() => setShowIntro(false)}
+      />
+    ) : null}
     </View>
   );
 }

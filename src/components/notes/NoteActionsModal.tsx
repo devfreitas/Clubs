@@ -29,7 +29,6 @@ interface Props {
   onApplyTemplate: (template: NoteTemplate) => void;
   onCopyText: () => void;
   onShare: () => void;
-  onNewNote: () => void;
   onDeleteNote: () => void;
 }
 
@@ -60,7 +59,6 @@ export default function NoteActionsModal({
   onApplyTemplate,
   onCopyText,
   onShare,
-  onNewNote,
   onDeleteNote,
 }: Props) {
   const { colors } = useTheme();
@@ -76,16 +74,63 @@ export default function NoteActionsModal({
           ]}
         >
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
-          <Text style={[styles.title, { color: colors.text }]}>Opções da nota</Text>
+          <Text style={[styles.title, { color: colors.text }]}>Nota</Text>
 
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollBody}
           >
+            {/* Ações da nota */}
+            <View style={[styles.actionsList, { borderColor: colors.border }]}>
+              <ActionRow
+                icon={pinned ? 'pin' : 'pin-outline'}
+                label={pinned ? 'Desafixar do topo' : 'Fixar nota no topo'}
+                onPress={() => {
+                  onClose();
+                  onTogglePin();
+                }}
+              />
+              {hasClub ? (
+                <ActionRow
+                  icon="chatbubbles-outline"
+                  label="Enviar resumo ao chat do clube"
+                  onPress={() => {
+                    onClose();
+                    onSendToClubChat();
+                  }}
+                />
+              ) : null}
+              <ActionRow
+                icon="copy-outline"
+                label="Copiar texto da nota"
+                onPress={() => {
+                  onClose();
+                  onCopyText();
+                }}
+              />
+              <ActionRow
+                icon="share-outline"
+                label="Compartilhar nota"
+                onPress={() => {
+                  onClose();
+                  onShare();
+                }}
+              />
+              <ActionRow
+                icon="trash-outline"
+                label="Excluir esta nota"
+                destructive
+                isLast
+                onPress={() => {
+                  onClose();
+                  onDeleteNote();
+                }}
+              />
+            </View>
             {/* Estilo do papel */}
             <View style={styles.section}>
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                Estilo do papel
+                Papel
               </Text>
               <View style={styles.segmentedRow}>
                 {PAPER_OPTIONS.map((opt) => {
@@ -127,7 +172,7 @@ export default function NoteActionsModal({
             {/* Tamanho da fonte */}
             <View style={styles.section}>
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                Tamanho do texto
+                Texto
               </Text>
               <View style={styles.segmentedRow}>
                 {FONT_OPTIONS.map((opt) => {
@@ -175,7 +220,7 @@ export default function NoteActionsModal({
             {/* Modelos de nota */}
             <View style={styles.section}>
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                Inserir modelo
+                Começar de um modelo
               </Text>
               <View style={styles.segmentedRow}>
                 {NOTE_TEMPLATES.map((tpl) => (
@@ -203,61 +248,6 @@ export default function NoteActionsModal({
               </View>
             </View>
 
-            {/* Ações da nota */}
-            <View style={[styles.actionsList, { borderColor: colors.border }]}>
-              <ActionRow
-                icon={pinned ? 'pin' : 'pin-outline'}
-                label={pinned ? 'Desafixar do topo' : 'Fixar nota no topo'}
-                onPress={() => {
-                  onClose();
-                  onTogglePin();
-                }}
-              />
-              {hasClub ? (
-                <ActionRow
-                  icon="chatbubbles-outline"
-                  label="Enviar resumo ao chat do clube"
-                  onPress={() => {
-                    onClose();
-                    onSendToClubChat();
-                  }}
-                />
-              ) : null}
-              <ActionRow
-                icon="copy-outline"
-                label="Copiar texto da nota"
-                onPress={() => {
-                  onClose();
-                  onCopyText();
-                }}
-              />
-              <ActionRow
-                icon="share-outline"
-                label="Compartilhar nota"
-                onPress={() => {
-                  onClose();
-                  onShare();
-                }}
-              />
-              <ActionRow
-                icon="add-circle-outline"
-                label="Criar nova nota em branco"
-                onPress={() => {
-                  onClose();
-                  onNewNote();
-                }}
-              />
-              <ActionRow
-                icon="trash-outline"
-                label="Excluir esta nota"
-                destructive
-                isLast
-                onPress={() => {
-                  onClose();
-                  onDeleteNote();
-                }}
-              />
-            </View>
           </ScrollView>
         </View>
       </View>

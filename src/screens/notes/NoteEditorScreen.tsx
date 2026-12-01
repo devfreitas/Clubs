@@ -11,8 +11,6 @@ import {
   Alert,
   ScrollView,
   Share,
-  LayoutAnimation,
-  UIManager,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -37,7 +35,7 @@ import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ProfileStackParamList, Sticky } from '../../types';
 import { useClubsStore } from '../../store/clubsStore';
 import ClubPickerModal from '../../components/notes/ClubPickerModal';
-import StickyNote from '../../components/notes/StickyNote';
+import StickyNote, { STICKY_COLORS } from '../../components/notes/StickyNote';
 import StickyModal from '../../components/notes/StickyModal';
 import NoteActionsModal, {
   type PaperStyle,
@@ -47,17 +45,12 @@ import { usePaperColor } from '../../components/notes/NotePaperCard';
 import {
   noteStats,
   noteToPlainText,
-  NOTE_TEMPLATES,
   type NoteTemplate,
 } from '../../lib/noteText';
 
 const MAX_STICKIES = 12;
-const FOCUS_TIMER_SECONDS = 15 * 60;
 const PREFS_KEY = 'cenaculum.noteEditor.prefs.v1';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 const FONT_PX: Record<EditorFontSize, { size: number; lineHeight: number }> = {
   normal: { size: 17, lineHeight: 28 },
   large: { size: 19, lineHeight: 31 },
@@ -106,9 +99,6 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
 
-  const [focusMode, setFocusMode] = useState(false);
-  const [timerSeconds, setTimerSeconds] = useState(FOCUS_TIMER_SECONDS);
-  const [timerRunning, setTimerRunning] = useState(false);
   const [paperStyle, setPaperStyle] = useState<PaperStyle>('ruled');
   const [fontSize, setFontSize] = useState<EditorFontSize>('normal');
   const [stats, setStats] = useState({ words: 0, chars: 0, readingMinutes: 0 });
@@ -137,22 +127,6 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
       })
       .catch(() => {});
   }, []);
-
-  // Temporizador silencioso de leitura/escrita no Modo Foco
-  useEffect(() => {
-    if (!timerRunning) return;
-    const id = setInterval(() => {
-      setTimerSeconds((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          showFeedback('Tempo de foco concluído');
-          return FOCUS_TIMER_SECONDS;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [timerRunning, showFeedback]);
 
   const persistPrefs = useCallback(
     (next: { paperStyle?: PaperStyle; fontSize?: EditorFontSize }) => {
@@ -670,24 +644,6 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
     }
   }
 
-  async function handleNewNote() {
-    if (!user) return;
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    await saveNoteToSupabase(title);
-    setCurrentNoteId(null);
-    setTitle('');
-    titleRef.current = '';
-    setPinned(false);
-    pinnedRef.current = false;
-    setStickies([]);
-    stickiesRef.current = [];
-    setStats({ words: 0, chars: 0, readingMinutes: 0 });
-    setUpdatedAt(null);
-    editor.setContent('');
-    setSavingStatus('saved');
-    showFeedback('Nova nota em branco');
-  }
-
   function handleDeleteNote() {
     if (!currentNoteId) {
       navigation.goBack();
@@ -711,51 +667,45 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
     ]);
   }
 
-  const isNoteEmpty = stats.words === 0 && title.trim().length === 0;
   const formattedUpdated = updatedAt
     ? format(parseISO(updatedAt), "d 'de' MMM, HH:mm", { locale: ptBR })
     : null;
+
+  const wordsLabel =
+    stats.words === 0
+      ? null
+      : `${stats.words} ${stats.words === 1 ? 'palavra' : 'palavras'}`;
+  const metaText = [formattedUpdated, wordsLabel].filter(Boolean).join(' · ');
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.background }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* ── Top Bar ── */}
+      {/* ── Barra superior: fechar · estado · post-it · menu ── */}
       <View
         style={[
           styles.topBar,
           {
             paddingTop: Math.max(insets.top, Spacing.sm) + Spacing.xs,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             borderBottomColor: colors.border,
           },
         ]}
       >
         <Pressable
           onPress={handleClose}
-          style={({ pressed }) => [
-            styles.closeBtn,
-            { opacity: pressed ? 0.7 : 1 },
-          ]}
+          style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.7 : 1 }]}
           hitSlop={8}
+          accessibilityRole="button"
           accessibilityLabel="Salvar e fechar"
         >
-          <Ionicons name="chevron-down" size={22} color={colors.text} />
-          <Text style={[styles.closeBtnText, { color: colors.text }]}>
-            Fechar
-          </Text>
+          <Ionicons name="chevron-down" size={26} color={colors.text} />
         </Pressable>
 
-        {/* Status de salvamento ou feedback */}
         <View style={styles.statusCenter}>
           {feedbackBanner ? (
-            <View
-              style={[
-                styles.feedbackPill,
-                { backgroundColor: colors.accentMuted },
-              ]}
-            >
+            <View style={[styles.feedbackPill, { backgroundColor: colors.accentMuted }]}>
               <Text style={[styles.feedbackText, { color: colors.accent }]}>
                 {feedbackBanner}
               </Text>
@@ -769,113 +719,36 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             </View>
           ) : savingStatus === 'saved' ? (
             <View style={styles.statusBadge}>
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={14}
-                color={colors.success}
-              />
+              <Ionicons name="checkmark-circle-outline" size={14} color={colors.success} />
               <Text style={[styles.statusText, { color: colors.textSecondary }]}>
                 Salvo
               </Text>
             </View>
           ) : (
             <Text style={[styles.statusText, { color: colors.textDisabled }]}>
-              Pendente
+              Editando…
             </Text>
           )}
         </View>
 
-        {/* Ações rápidas do cabeçalho */}
         <View style={styles.topActions}>
-          {focusMode ? (
-            <Pressable
-              onPress={() => setTimerRunning((r) => !r)}
-              onLongPress={() => {
-                setTimerRunning(false);
-                setTimerSeconds(FOCUS_TIMER_SECONDS);
-                showFeedback('Cronômetro reiniciado');
-              }}
-              style={({ pressed }) => [
-                styles.timerPill,
-                {
-                  backgroundColor: timerRunning
-                    ? colors.accentMuted
-                    : colors.surfaceElevated,
-                  borderColor: timerRunning ? colors.accent : colors.border,
-                  opacity: pressed ? 0.75 : 1,
-                },
-              ]}
-              accessibilityLabel="Cronômetro de foco. Toque para iniciar ou pausar; segure para reiniciar."
-            >
-              <Ionicons
-                name={timerRunning ? 'pause' : 'timer-outline'}
-                size={13}
-                color={timerRunning ? colors.accent : colors.textSecondary}
-              />
-              <Text
-                style={[
-                  styles.timerText,
-                  { color: timerRunning ? colors.accent : colors.text },
-                ]}
-              >
-                {`${String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:${String(
-                  timerSeconds % 60
-                ).padStart(2, '0')}`}
-              </Text>
-            </Pressable>
-          ) : null}
-
           <Pressable
-            onPress={togglePin}
-            style={({ pressed }) => [
-              styles.iconActionBtn,
-              pinned && { backgroundColor: colors.accentMuted },
-              { opacity: pressed ? 0.7 : 1 },
-            ]}
+            onPress={() => setStickyModal({ open: true, sticky: null })}
+            style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.7 : 1 }]}
             hitSlop={6}
-            accessibilityLabel={pinned ? 'Desafixar nota' : 'Fixar nota'}
+            accessibilityRole="button"
+            accessibilityLabel="Colar um post-it"
           >
-            <Ionicons
-              name={pinned ? 'pin' : 'pin-outline'}
-              size={18}
-              color={pinned ? colors.accent : colors.textSecondary}
-            />
+            <Ionicons name="bookmark" size={21} color={STICKY_COLORS[0]} />
           </Pressable>
-
-          <Pressable
-            onPress={() => {
-              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-              setFocusMode((v) => !v);
-            }}
-            style={({ pressed }) => [
-              styles.iconActionBtn,
-              focusMode && { backgroundColor: colors.accentMuted },
-              { opacity: pressed ? 0.7 : 1 },
-            ]}
-            hitSlop={6}
-            accessibilityLabel={focusMode ? 'Sair do modo foco' : 'Modo foco'}
-          >
-            <Ionicons
-              name={focusMode ? 'eye-off-outline' : 'eye-outline'}
-              size={18}
-              color={focusMode ? colors.accent : colors.textSecondary}
-            />
-          </Pressable>
-
           <Pressable
             onPress={() => setActionsOpen(true)}
-            style={({ pressed }) => [
-              styles.iconActionBtn,
-              { opacity: pressed ? 0.7 : 1 },
-            ]}
+            style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.7 : 1 }]}
             hitSlop={6}
+            accessibilityRole="button"
             accessibilityLabel="Mais opções da nota"
           >
-            <Ionicons
-              name="ellipsis-horizontal"
-              size={18}
-              color={colors.text}
-            />
+            <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
           </Pressable>
         </View>
       </View>
@@ -885,198 +758,16 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
           <ActivityIndicator size="large" color={colors.accent} />
         </View>
       ) : (
-        <View
-          style={[
-            styles.editorContainer,
-            focusMode && { paddingHorizontal: Spacing.sm, paddingTop: Spacing.sm },
-          ]}
-        >
-          {/* Barra de contexto: Clube + Material + Botão Post-it compacto */}
-          {!focusMode ? (
-            <View style={styles.contextBar}>
-              <View style={styles.contextLeft}>
-                <Pressable
-                  onPress={() => setPickerOpen(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Escolher clube da anotação"
-                  style={({ pressed }) => [
-                    styles.clubRow,
-                    {
-                      backgroundColor: colors.surfaceElevated,
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.8 : 1,
-                    },
-                  ]}
-                >
-                  {noteClub ? (
-                    <View
-                      style={[
-                        styles.clubRowDot,
-                        { backgroundColor: noteClub.color || colors.accent },
-                      ]}
-                    />
-                  ) : (
-                    <Ionicons
-                      name="link-outline"
-                      size={15}
-                      color={colors.textSecondary}
-                    />
-                  )}
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.clubRowText, { color: colors.text }]}
-                  >
-                    {noteClub ? noteClub.name : 'Vincular a um clube'}
-                  </Text>
-                  <Ionicons
-                    name="chevron-down"
-                    size={14}
-                    color={colors.textSecondary}
-                  />
-                </Pressable>
-
-                {noteClub?.current_material && !title.trim() ? (
-                  <Pressable
-                    onPress={() => {
-                      const mat = noteClub.current_material!;
-                      setTitle(mat);
-                      titleRef.current = mat;
-                      triggerAutoSave();
-                    }}
-                    style={({ pressed }) => [
-                      styles.materialChip,
-                      {
-                        backgroundColor: colors.accentMuted,
-                        opacity: pressed ? 0.75 : 1,
-                      },
-                    ]}
-                    accessibilityLabel={`Usar ${noteClub.current_material} como título`}
-                  >
-                    <Ionicons
-                      name="sparkles-outline"
-                      size={13}
-                      color={colors.accent}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.materialChipText, { color: colors.accent }]}
-                    >
-                      {noteClub.current_material}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-
-              {stickies.length === 0 ? (
-                <Pressable
-                  onPress={() => setStickyModal({ open: true, sticky: null })}
-                  accessibilityRole="button"
-                  accessibilityLabel="Colar um post-it"
-                  style={({ pressed }) => [
-                    styles.compactStickyBtn,
-                    {
-                      backgroundColor: colors.surfaceElevated,
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.75 : 1,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="bookmark-outline"
-                    size={14}
-                    color={colors.accent}
-                  />
-                  <Text
-                    style={[
-                      styles.compactStickyText,
-                      { color: colors.textSecondary },
-                    ]}
-                  >
-                    Post-it
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
-
-          {/* Post-its colados na quina da folha (só ocupa altura quando existem) */}
-          {!focusMode && stickies.length > 0 ? (
-            <View style={styles.shelfWrap}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.shelf}
-              >
-                {stickies.map((st) => (
-                  <StickyNote
-                    key={st.id}
-                    sticky={st}
-                    size={90}
-                    onPress={() => setStickyModal({ open: true, sticky: st })}
-                  />
-                ))}
-                {stickies.length < MAX_STICKIES ? (
-                  <Pressable
-                    onPress={() => setStickyModal({ open: true, sticky: null })}
-                    accessibilityRole="button"
-                    accessibilityLabel="Colar um post-it"
-                    style={({ pressed }) => [
-                      styles.addSticky,
-                      {
-                        borderColor: colors.textDisabled,
-                        opacity: pressed ? 0.7 : 1,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name="add"
-                      size={22}
-                      color={colors.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        styles.addStickyText,
-                        { color: colors.textSecondary },
-                      ]}
-                    >
-                      Post-it
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </ScrollView>
-            </View>
-          ) : null}
-
-          {/* Folha do bloco de notas */}
+        <View style={styles.editorContainer}>
+          {/* Folha */}
           <View
             style={[
               styles.sheet,
-              {
-                backgroundColor: paper,
-                borderColor: colors.border,
-                marginBottom: focusMode ? Math.max(insets.bottom, Spacing.sm) : Spacing.xs,
-              },
+              { backgroundColor: paper, borderColor: colors.border },
             ]}
           >
-            {!focusMode ? (
-              <View style={styles.rings}>
-                {Array.from({ length: 11 }).map((_, i) => (
-                  <View
-                    key={i}
-                    style={[
-                      styles.ring,
-                      {
-                        backgroundColor: colors.background,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  />
-                ))}
-              </View>
-            ) : null}
-
             <TextInput
-              placeholder="Título da anotação…"
+              placeholder="Título"
               placeholderTextColor={colors.textDisabled}
               value={title}
               onChangeText={(text) => {
@@ -1085,70 +776,111 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
               }}
               style={[
                 styles.titleInput,
-                {
-                  color: colors.text,
-                  fontFamily: Typography.fontFamily.display,
-                },
+                { color: colors.text, fontFamily: Typography.fontFamily.display },
               ]}
               multiline
               blurOnSubmit
               returnKeyType="next"
               onSubmitEditing={() => editor.focus('start')}
+              accessibilityLabel="Título da anotação"
             />
 
-            {/* Metadados sutis da nota */}
+            {/* Clube + data/palavras, numa linha só */}
             <View style={styles.metaRow}>
-              <Text style={[styles.metaText, { color: colors.textDisabled }]}>
-                {stats.words === 0
-                  ? 'Em branco'
-                  : `${stats.words} ${stats.words === 1 ? 'palavra' : 'palavras'} · ~${stats.readingMinutes} min`}
-              </Text>
-              {formattedUpdated ? (
-                <Text style={[styles.metaText, { color: colors.textDisabled }]}>
-                  {formattedUpdated}
+              <Pressable
+                onPress={() => setPickerOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Escolher clube da anotação"
+                style={({ pressed }) => [
+                  styles.clubChip,
+                  {
+                    borderColor: noteClub ? colors.border : colors.border,
+                    backgroundColor: noteClub ? colors.surface : 'transparent',
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                {noteClub ? (
+                  <View
+                    style={[
+                      styles.clubDot,
+                      { backgroundColor: noteClub.color || colors.accent },
+                    ]}
+                  />
+                ) : (
+                  <Ionicons name="link-outline" size={14} color={colors.textSecondary} />
+                )}
+                <Text
+                  numberOfLines={1}
+                  style={[styles.clubChipText, { color: colors.textSecondary }]}
+                >
+                  {noteClub ? noteClub.name : 'Ligar a um clube'}
+                </Text>
+              </Pressable>
+              {metaText ? (
+                <Text
+                  numberOfLines={1}
+                  style={[styles.metaText, { color: colors.textDisabled }]}
+                >
+                  {metaText}
                 </Text>
               ) : null}
             </View>
 
-            <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-            {/* Atalhos de modelo quando a nota está vazia */}
-            {isNoteEmpty && !focusMode ? (
-              <View style={styles.templatesRow}>
+            {noteClub?.current_material && !title.trim() ? (
+              <Pressable
+                onPress={() => {
+                  const mat = noteClub.current_material!;
+                  setTitle(mat);
+                  titleRef.current = mat;
+                  triggerAutoSave();
+                }}
+                style={({ pressed }) => [
+                  styles.materialChip,
+                  { backgroundColor: colors.accentMuted, opacity: pressed ? 0.75 : 1 },
+                ]}
+                accessibilityLabel={`Usar ${noteClub.current_material} como título`}
+              >
+                <Ionicons name="sparkles-outline" size={13} color={colors.accent} />
                 <Text
-                  style={[styles.templatesLabel, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                  style={[styles.materialChipText, { color: colors.accent }]}
                 >
-                  Modelos:
+                  Usar “{noteClub.current_material}” como título
                 </Text>
-                {NOTE_TEMPLATES.map((tpl) => (
+              </Pressable>
+            ) : null}
+
+            {/* Post-its colados na folha (só aparecem quando existem) */}
+            {stickies.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.shelfScroll}
+                contentContainerStyle={styles.shelf}
+              >
+                {stickies.map((st) => (
+                  <StickyNote
+                    key={st.id}
+                    sticky={st}
+                    size={84}
+                    onPress={() => setStickyModal({ open: true, sticky: st })}
+                  />
+                ))}
+                {stickies.length < MAX_STICKIES ? (
                   <Pressable
-                    key={tpl.id}
-                    onPress={() => applyTemplate(tpl)}
+                    onPress={() => setStickyModal({ open: true, sticky: null })}
+                    accessibilityRole="button"
+                    accessibilityLabel="Colar outro post-it"
                     style={({ pressed }) => [
-                      styles.templateChip,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.border,
-                        opacity: pressed ? 0.75 : 1,
-                      },
+                      styles.addSticky,
+                      { borderColor: colors.textDisabled, opacity: pressed ? 0.7 : 1 },
                     ]}
                   >
-                    <Ionicons
-                      name={tpl.icon}
-                      size={13}
-                      color={colors.accent}
-                    />
-                    <Text
-                      style={[
-                        styles.templateChipText,
-                        { color: colors.text },
-                      ]}
-                    >
-                      {tpl.label}
-                    </Text>
+                    <Ionicons name="add" size={22} color={colors.textSecondary} />
                   </Pressable>
-                ))}
-              </View>
+                ) : null}
+              </ScrollView>
             ) : null}
 
             <RichText
@@ -1157,11 +889,9 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             />
           </View>
 
-          {!focusMode ? (
-            <View style={{ paddingBottom: Math.max(insets.bottom, 0) }}>
-              <Toolbar editor={editor} items={toolbarItems} />
-            </View>
-          ) : null}
+          <View style={{ paddingBottom: Math.max(insets.bottom, 0) }}>
+            <Toolbar editor={editor} items={toolbarItems} />
+          </View>
 
           <ClubPickerModal
             visible={pickerOpen}
@@ -1208,7 +938,6 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             onApplyTemplate={applyTemplate}
             onCopyText={handleCopyText}
             onShare={handleShare}
-            onNewNote={handleNewNote}
             onDeleteNote={handleDeleteNote}
           />
         </View>
@@ -1222,20 +951,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.sm,
     paddingBottom: Spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  closeBtn: {
-    flexDirection: 'row',
+  iconBtn: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
-    gap: 2,
-    minHeight: 40,
-    paddingRight: Spacing.sm,
-  },
-  closeBtnText: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.bodyMedium,
+    justifyContent: 'center',
   },
   statusCenter: {
     flex: 1,
@@ -1248,44 +972,21 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statusText: {
-    fontSize: Typography.size.xs,
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.body,
   },
   feedbackPill: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 4,
     borderRadius: Radius.full,
   },
   feedbackText: {
-    fontSize: Typography.size.xs,
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodySemiBold,
   },
   topActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-  },
-  timerPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    height: 30,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    marginRight: 2,
-  },
-  timerText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodySemiBold,
-    fontVariant: ['tabular-nums'],
-  },
-  iconActionBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   loadingContainer: {
     flex: 1,
@@ -1295,154 +996,87 @@ const styles = StyleSheet.create({
   editorContainer: {
     flex: 1,
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.xs,
-  },
-  contextBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-    marginBottom: Spacing.xs,
-    paddingHorizontal: Spacing.xs,
-  },
-  contextLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    flexWrap: 'wrap',
-  },
-  clubRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    maxWidth: '75%',
-    minHeight: 34,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-  },
-  clubRowDot: { width: 8, height: 8, borderRadius: 4 },
-  clubRowText: {
-    flexShrink: 1,
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.bodyMedium,
-  },
-  materialChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    maxWidth: 150,
-    minHeight: 32,
-    paddingHorizontal: Spacing.sm,
-    borderRadius: Radius.full,
-  },
-  materialChipText: {
-    flexShrink: 1,
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodySemiBold,
-  },
-  compactStickyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    minHeight: 34,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-  },
-  compactStickyText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodyMedium,
-  },
-  shelfWrap: {
-    zIndex: 2,
-    marginBottom: -22,
-  },
-  shelf: {
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    paddingTop: 6,
-    paddingBottom: 10,
-    alignItems: 'flex-start',
-  },
-  addSticky: {
-    width: 90,
-    height: 90,
-    borderRadius: Radius.sm,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  addStickyText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodyMedium,
+    paddingTop: Spacing.sm,
   },
   sheet: {
     flex: 1,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     borderWidth: 1,
     overflow: 'hidden',
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-  },
-  rings: {
-    flexDirection: 'row',
-    justifyContent: 'space-evenly',
-    paddingBottom: Spacing.xs,
-  },
-  ring: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    borderWidth: 1,
+    paddingTop: Spacing.md,
+    marginBottom: Spacing.sm,
   },
   titleInput: {
-    fontSize: Typography.size['2xl'],
-    lineHeight: Typography.size['2xl'] * 1.25,
+    fontSize: Typography.size['3xl'],
+    lineHeight: Typography.size['3xl'] * 1.2,
     paddingTop: Spacing.xs,
-    paddingBottom: 2,
+    paddingBottom: Spacing.xs,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 2,
-  },
-  metaText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.body,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: Spacing.sm,
-  },
-  templatesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
+    gap: Spacing.sm,
     marginBottom: Spacing.sm,
   },
-  templatesLabel: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodyMedium,
-    marginRight: 2,
-  },
-  templateChip: {
+  clubChip: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
+    gap: 6,
+    minHeight: 32,
+    paddingHorizontal: Spacing.md,
     borderRadius: Radius.full,
     borderWidth: 1,
   },
-  templateChipText: {
-    fontSize: Typography.size.xs,
+  clubDot: { width: 8, height: 8, borderRadius: 4 },
+  clubChipText: {
+    flexShrink: 1,
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodyMedium,
+  },
+  metaText: {
+    flexShrink: 0,
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.body,
+  },
+  materialChip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: '100%',
+    minHeight: 32,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.full,
+    marginBottom: Spacing.sm,
+  },
+  materialChipText: {
+    flexShrink: 1,
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodyMedium,
+  },
+  shelfScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+    marginHorizontal: -Spacing.lg,
+    marginBottom: Spacing.xs,
+  },
+  shelf: {
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  addSticky: {
+    width: 56,
+    height: 84,
+    borderRadius: Radius.sm,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   richText: {
     flex: 1,

@@ -40,7 +40,7 @@ export default function ProfileNavigator() {
       <Stack.Screen
         name="NoteEditor"
         component={NoteEditorScreen}
-        options={{ title: 'Editor', presentation: 'fullScreenModal' }}
+        options={{ headerShown: false, presentation: 'fullScreenModal' }}
       />
     </Stack.Navigator>
   );

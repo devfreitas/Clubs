@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
+import React from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
-import { noteExcerpt, noteStats } from '../../lib/noteText';
+import { noteExcerpt } from '../../lib/noteText';
+import StickyNote from './StickyNote';
 import type { Note } from '../../types';
 
 export function usePaperColor() {
@@ -15,281 +16,175 @@ export function usePaperColor() {
 
 interface Props {
   note: Note;
-  width?: number;
-  /** Cartão destacado das notas fixadas no carrossel superior. */
-  hero?: boolean;
   onPress: () => void;
-  onLongPress?: () => void;
+  /** Abre as opções (fixar, compartilhar, duplicar, excluir). */
+  onMore: () => void;
 }
 
 /**
- * Cartão editorial de anotação do Cenaculum.
- * Segue a hierarquia tonal do app: superfície + borda de 1px + faixa lateral na cor do clube.
+ * Cartão de anotação, enxuto: título, trecho, clube e data.
+ * Os post-its aparecem colados na quina do cartão; as opções ficam no "⋯".
  */
-export default function NotePaperCard({
-  note,
-  width,
-  hero,
-  onPress,
-  onLongPress,
-}: Props) {
+export default function NotePaperCard({ note, onPress, onMore }: Props) {
   const { colors } = useTheme();
-  const [scale] = useState(() => new Animated.Value(1));
-
-  const stickies = note.stickies ?? [];
-  const excerpt = noteExcerpt(note.content, hero ? 160 : 180);
-  const { words, readingMinutes } = noteStats(note.content);
-  const accentBar = note.club?.color ?? colors.accent;
-
-  const animateTo = (toValue: number) => {
-    Animated.spring(scale, {
-      toValue,
-      useNativeDriver: true,
-      speed: 40,
-      bounciness: 4,
-    }).start();
-  };
+  const stickies = (note.stickies ?? []).slice(0, 3);
+  const excerpt = noteExcerpt(note.content, 140);
+  const clubColor = note.club?.color ?? colors.accent;
 
   return (
-    <Animated.View style={[width ? { width } : undefined, { transform: [{ scale }] }]}>
+    <View style={styles.wrap}>
+      {stickies.length > 0 ? (
+        <View style={styles.stickies} pointerEvents="none">
+          {stickies.map((s, i) => (
+            <View key={s.id} style={{ marginLeft: i === 0 ? 0 : -8, zIndex: 10 - i }}>
+              <StickyNote sticky={s} size={26} mini tilt={i % 2 === 0 ? -6 : 5} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       <Pressable
         onPress={onPress}
-        onLongPress={onLongPress}
-        onPressIn={() => animateTo(0.98)}
-        onPressOut={() => animateTo(1)}
-        delayLongPress={320}
         accessibilityRole="button"
-        accessibilityLabel={`Anotação ${note.title || 'sem título'}. Segure para mais opções.`}
+        accessibilityLabel={`Anotação ${note.title || 'sem título'}`}
         style={({ pressed }) => [
           styles.card,
-          hero ? styles.heroCard : styles.listCard,
           {
-            backgroundColor: hero ? colors.surfaceElevated : colors.surface,
+            backgroundColor: colors.surface,
             borderColor: colors.border,
-            opacity: pressed ? 0.92 : 1,
+            opacity: pressed ? 0.9 : 1,
           },
         ]}
       >
-        <View style={[styles.accentBar, { backgroundColor: accentBar }]} />
-
-        <View style={styles.body}>
-          {/* Linha superior: clube + pin + data */}
-          <View style={styles.topRow}>
-            {note.club ? (
-              <View
-                style={[
-                  styles.clubBadge,
-                  { backgroundColor: `${accentBar}18` },
-                ]}
-              >
-                <View style={[styles.clubDot, { backgroundColor: accentBar }]} />
-                <Text
-                  numberOfLines={1}
-                  style={[styles.clubName, { color: colors.textSecondary }]}
-                >
-                  {note.club.name}
-                </Text>
-              </View>
-            ) : (
-              <Text style={[styles.personalTag, { color: colors.textDisabled }]}>
-                Pessoal
-              </Text>
-            )}
-
-            <View style={styles.topRight}>
-              {note.pinned ? (
-                <Ionicons name="pin" size={13} color={colors.accent} />
-              ) : null}
-              <Text style={[styles.date, { color: colors.textDisabled }]}>
-                {format(parseISO(note.updated_at), "d 'de' MMM", { locale: ptBR })}
-              </Text>
-            </View>
-          </View>
-
-          {/* Título em Lora */}
+        <View style={styles.titleRow}>
           <Text
-            numberOfLines={hero ? 2 : 1}
-            style={[
-              styles.title,
-              {
-                color: colors.text,
-                fontSize: hero ? Typography.size.xl : Typography.size.lg,
-              },
-            ]}
+            numberOfLines={1}
+            style={[styles.title, { color: colors.text }]}
           >
             {note.title || 'Sem título'}
           </Text>
+          {note.pinned ? (
+            <Ionicons name="pin" size={14} color={colors.accent} />
+          ) : null}
+          <View style={styles.moreSpacer} />
+        </View>
 
-          {/* Prévia do conteúdo */}
-          <Text
-            numberOfLines={hero ? 3 : 2}
-            style={[styles.excerpt, { color: colors.textSecondary }]}
-          >
-            {excerpt || 'Anotação em branco — toque para escrever'}
-          </Text>
+        <Text
+          numberOfLines={2}
+          style={[
+            styles.excerpt,
+            { color: excerpt ? colors.textSecondary : colors.textDisabled },
+          ]}
+        >
+          {excerpt || 'Em branco'}
+        </Text>
 
-          {/* Rodapé: post-its compactos + contagem */}
-          <View style={styles.footer}>
-            {stickies.length > 0 ? (
-              <View style={styles.stickiesRow}>
-                {stickies.slice(0, 2).map((s) => (
-                  <View
-                    key={s.id}
-                    style={[
-                      styles.stickyPill,
-                      {
-                        backgroundColor: colors.background,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[styles.stickyDot, { backgroundColor: s.color }]}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.stickyText, { color: colors.textSecondary }]}
-                    >
-                      {s.text}
-                    </Text>
-                  </View>
-                ))}
-                {stickies.length > 2 ? (
-                  <Text
-                    style={[styles.stickyMore, { color: colors.textDisabled }]}
-                  >
-                    +{stickies.length - 2}
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <View />
-            )}
-
-            {words > 0 ? (
-              <Text style={[styles.meta, { color: colors.textDisabled }]}>
-                {words} {words === 1 ? 'palavra' : 'palavras'} · {readingMinutes} min
+        <View style={styles.footer}>
+          {note.club ? (
+            <View style={styles.club}>
+              <View style={[styles.clubDot, { backgroundColor: clubColor }]} />
+              <Text
+                numberOfLines={1}
+                style={[styles.clubName, { color: colors.textSecondary }]}
+              >
+                {note.club.name}
               </Text>
-            ) : null}
-          </View>
+            </View>
+          ) : (
+            <View />
+          )}
+          <Text style={[styles.date, { color: colors.textDisabled }]}>
+            {format(parseISO(note.updated_at), "d 'de' MMM", { locale: ptBR })}
+          </Text>
         </View>
       </Pressable>
-    </Animated.View>
+
+      {/* Fora do Pressable do cartão para ter toque próprio */}
+      <Pressable
+        onPress={onMore}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel="Opções da anotação"
+        style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}
+      >
+        <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: {
+    position: 'relative',
+  },
   card: {
-    flexDirection: 'row',
     borderRadius: Radius.lg,
     borderWidth: 1,
-    overflow: 'hidden',
-  },
-  heroCard: {
-    minHeight: 168,
-  },
-  listCard: {
-    minHeight: 112,
-  },
-  accentBar: {
-    width: 4,
-    alignSelf: 'stretch',
-  },
-  body: {
-    flex: 1,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    gap: 6,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.md,
     gap: Spacing.sm,
   },
-  clubBadge: {
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-    borderRadius: Radius.sm,
-    maxWidth: '65%',
-  },
-  clubDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  clubName: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bodyMedium,
-    flexShrink: 1,
-  },
-  personalTag: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.bodyMedium,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  topRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  date: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.body,
+    gap: 6,
   },
   title: {
+    flexShrink: 1,
+    fontSize: Typography.size.lg,
     fontFamily: Typography.fontFamily.display,
     lineHeight: 24,
   },
+  moreSpacer: {
+    width: 28,
+  },
   excerpt: {
-    fontSize: Typography.size.sm,
+    fontSize: Typography.size.md,
     fontFamily: Typography.fontFamily.body,
-    lineHeight: Typography.size.sm * 1.45,
+    lineHeight: Typography.size.md * 1.45,
+    minHeight: Typography.size.md * 1.45,
   },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
-    marginTop: 'auto',
-    paddingTop: 4,
   },
-  stickiesRow: {
-    flex: 1,
+  club: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  stickyPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    maxWidth: 110,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-  },
-  stickyDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  stickyText: {
-    fontSize: 11,
-    fontFamily: Typography.fontFamily.body,
     flexShrink: 1,
   },
-  stickyMore: {
-    fontSize: 11,
+  clubDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  clubName: {
+    flexShrink: 1,
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodyMedium,
   },
-  meta: {
-    fontSize: 11,
+  date: {
+    fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.body,
+  },
+  more: {
+    position: 'absolute',
+    top: Spacing.md,
+    right: Spacing.sm,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stickies: {
+    position: 'absolute',
+    top: -9,
+    right: 52,
+    flexDirection: 'row',
+    zIndex: 3,
   },
 });

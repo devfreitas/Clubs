@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#302C29",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -23,9 +23,30 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F4F1EA",
+          "image": "./assets/splash-light.png",
+          "imageWidth": 176,
+          "dark": {
+            "backgroundColor": "#2F2C2A",
+            "image": "./assets/splash-dark.png",
+            "imageWidth": 176
+          },
+          "android": {
+            "imageWidth": 140,
+            "image": "./assets/splash-light.png",
+            "backgroundColor": "#F4F1EA",
+            "dark": {
+              "backgroundColor": "#2F2C2A",
+              "image": "./assets/splash-dark.png"
+            }
+          }
+        }
+      ],
       "expo-secure-store",
       "expo-font",
-      "expo-splash-screen",
       [
         "expo-image-picker",
         {
