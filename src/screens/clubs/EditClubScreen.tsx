@@ -26,6 +26,8 @@ import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import ClubCoverPicker from '../../components/clubs/ClubCoverPicker';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useHeaderInset } from '../../hooks/useHeaderInset';
 
 const THEME_COLORS = [
   { name: 'Âmbar', hex: '#C9A84C' },
@@ -52,6 +54,8 @@ type FormData = z.infer<typeof schema>;
 type Props = NativeStackScreenProps<ClubsStackParamList, 'EditClub'>;
 
 export default function EditClubScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
+  const topInset = useHeaderInset();
   const { clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -225,7 +229,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingTop: topInset, paddingBottom: tabInset }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >

@@ -2,7 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ClubsStackParamList } from '../types';
 import { useTheme } from '../hooks/useTheme';
-import { getStackScreenOptions } from './headerOptions';
+import { getFloatingStackScreenOptions, getStackScreenOptions } from './headerOptions';
 
 // Screens
 import ClubListScreen from '../screens/clubs/ClubListScreen';
@@ -27,7 +27,7 @@ export default function ClubsNavigator() {
 
   return (
     <Stack.Navigator
-      screenOptions={getStackScreenOptions(colors)}
+      screenOptions={getFloatingStackScreenOptions(colors)}
     >
       <Stack.Screen
         name="ClubList"
@@ -42,12 +42,28 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="CreateClub"
         component={CreateClubScreen}
-        options={{ title: 'Novo Clube', presentation: 'modal' }}
+        options={{
+          ...getStackScreenOptions(colors),
+          headerTransparent: false,
+          headerBackVisible: undefined,
+          headerLeft: undefined,
+          headerTitle: undefined,
+          presentation: 'modal',
+          title: 'Novo Clube',
+        }}
       />
       <Stack.Screen
         name="JoinClub"
         component={JoinClubScreen}
-        options={{ title: 'Entrar num Clube', presentation: 'modal' }}
+        options={{
+          ...getStackScreenOptions(colors),
+          headerTransparent: false,
+          headerBackVisible: undefined,
+          headerLeft: undefined,
+          headerTitle: undefined,
+          presentation: 'modal',
+          title: 'Entrar num Clube',
+        }}
       />
       <Stack.Screen
         name="EditClub"
@@ -82,7 +98,15 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="CreateEvent"
         component={CreateEventScreen}
-        options={{ title: 'Novo Encontro', presentation: 'modal' }}
+        options={{
+          ...getStackScreenOptions(colors),
+          headerTransparent: false,
+          headerBackVisible: undefined,
+          headerLeft: undefined,
+          headerTitle: undefined,
+          presentation: 'modal',
+          title: 'Novo Encontro',
+        }}
       />
       <Stack.Screen
         name="PollsList"
@@ -97,7 +121,15 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="CreatePoll"
         component={CreatePollScreen}
-        options={{ title: 'Nova Votação', presentation: 'modal' }}
+        options={{
+          ...getStackScreenOptions(colors),
+          headerTransparent: false,
+          headerBackVisible: undefined,
+          headerLeft: undefined,
+          headerTitle: undefined,
+          presentation: 'modal',
+          title: 'Nova Votação',
+        }}
       />
     </Stack.Navigator>
   );

@@ -26,6 +26,7 @@ import { useClubsStore } from '../../store/clubsStore';
 import Skeleton from '../../components/ui/Skeleton';
 import NotePaperCard from '../../components/notes/NotePaperCard';
 import { noteExcerpt, noteToPlainText } from '../../lib/noteText';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -37,6 +38,7 @@ type Props = NativeStackScreenProps<ProfileStackParamList, 'NotesList'>;
 type Filter = 'all' | 'none' | string;
 
 export default function NotesListScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
   const { clubs } = useClubsStore();
   const [filter, setFilter] = useState<Filter>(route.params?.clubId ?? 'all');
   const [prevClubId, setPrevClubId] = useState(route.params?.clubId);
@@ -337,7 +339,7 @@ export default function NotesListScreen({ route, navigation }: Props) {
       <FlatList
         data={loading ? [] : rows}
         keyExtractor={(item) => item.key}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: tabInset + 40 }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -375,6 +377,7 @@ export default function NotesListScreen({ route, navigation }: Props) {
         style={({ pressed }) => [
           styles.fab,
           Shadow.md,
+          { bottom: tabInset - Spacing.lg },
           { backgroundColor: colors.accent, opacity: pressed ? 0.88 : 1 },
         ]}
       >
@@ -468,7 +471,6 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: Spacing.xl,
-    bottom: Spacing.xl,
     width: 58,
     height: 58,
     borderRadius: 29,

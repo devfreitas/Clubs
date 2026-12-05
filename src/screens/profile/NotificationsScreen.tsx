@@ -21,6 +21,7 @@ import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import ScreenHeader from '../../components/ui/ScreenHeader';
 import type { MainTabParamList } from '../../types';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 interface NoticeItem {
   id: string;
@@ -36,6 +37,7 @@ interface NoticeItem {
 }
 
 export default function NotificationsScreen() {
+  const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const { user } = useAuthStore();
   const { clubs } = useClubsStore();
@@ -222,7 +224,7 @@ export default function NotificationsScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

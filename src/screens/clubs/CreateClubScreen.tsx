@@ -26,6 +26,7 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import ClubCoverPicker from '../../components/clubs/ClubCoverPicker';
 import AuthErrorBox from '../../components/auth/AuthErrorBox';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 export const THEME_COLORS = [
   { name: 'Âmbar', hex: '#C9A84C' },
@@ -52,6 +53,7 @@ type FormData = z.infer<typeof schema>;
 type Props = NativeStackScreenProps<ClubsStackParamList, 'CreateClub'>;
 
 export default function CreateClubScreen({ navigation }: Props) {
+  const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { fetchClubs } = useClubsStore();
@@ -113,7 +115,7 @@ export default function CreateClubScreen({ navigation }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabInset }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >

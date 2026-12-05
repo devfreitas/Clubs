@@ -9,12 +9,16 @@ import {
   LayoutAnimation,
 } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { useTheme } from '../hooks/useTheme';
 import { Typography, Spacing, Radius, Shadow } from '../constants/theme';
+import { TAB_ITEM_SIZE, useTabBarBottomGap } from '../hooks/useTabBarInset';
 
 const ICON_SIZE = 22;
-const ITEM_SIZE = 48; // alvo de toque (≥ 44pt)
+const ITEM_SIZE = TAB_ITEM_SIZE;
+
+/** Telas de foco total (digitar): a barra some para dar lugar ao teclado e ao campo. */
+const HIDE_ON = new Set(['ClubChat', 'NoteEditor']);
 
 /** No Android o teclado empurra a tab bar; escondemos enquanto ele está aberto. */
 function useKeyboardVisible() {
@@ -36,8 +40,8 @@ function useKeyboardVisible() {
 /**
  * Tab bar flutuante do Cenaculum.
  * - Cápsula só com ícones; a aba ativa se expande numa pílula de destaque com o rótulo.
- * - A cápsula fica em fluxo normal (não sobreposta), então nenhuma tela
- *   precisa de padding extra para o conteúdo não ficar escondido.
+ * - A barra flutua sobre as telas, sem faixa de fundo: o conteúdo passa por trás
+ *   da cápsula. Telas rolláveis usam `useTabBarInset()` no paddingBottom.
  * - Respeita a área segura inferior.
  */
 export default function AppTabBar({
@@ -46,7 +50,7 @@ export default function AppTabBar({
   navigation,
 }: BottomTabBarProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const gap = useTabBarBottomGap();
   const keyboardVisible = useKeyboardVisible();
 
   // Anima a expansão/contração da pílula ao trocar de aba
@@ -61,17 +65,15 @@ export default function AppTabBar({
     );
   }, [state.index]);
 
-  if (keyboardVisible) return null;
+  // Chat e editor de notas ocupam a tela toda
+  const focusedRoute = state.routes[state.index];
+  const nestedName = getFocusedRouteNameFromRoute(focusedRoute);
+  if (keyboardVisible || (nestedName && HIDE_ON.has(nestedName))) return null;
 
   return (
     <View
-      style={[
-        styles.outer,
-        {
-          backgroundColor: colors.background,
-          paddingBottom: Math.max(insets.bottom, Spacing.md),
-        },
-      ]}
+      pointerEvents="box-none"
+      style={[styles.outer, { paddingBottom: gap }]}
     >
       <View
         style={[
@@ -159,6 +161,10 @@ export default function AppTabBar({
 
 const styles = StyleSheet.create({
   outer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.sm,
   },

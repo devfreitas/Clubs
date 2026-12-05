@@ -26,6 +26,8 @@ import type {
   RsvpStatus,
   User,
 } from '../../types';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useHeaderInset } from '../../hooks/useHeaderInset';
 
 interface MemberRsvp {
   status: RsvpStatus;
@@ -35,6 +37,8 @@ interface MemberRsvp {
 type Props = NativeStackScreenProps<ClubsStackParamList, 'EventDetail'>;
 
 export default function EventDetailScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
+  const topInset = useHeaderInset();
   const { eventId, clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -187,7 +191,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingTop: topInset, paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

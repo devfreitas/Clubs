@@ -22,6 +22,8 @@ import { USER_PUBLIC_COLUMNS } from '../../lib/userColumns';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, User, ClubRole } from '../../types';
 import Avatar from '../../components/ui/Avatar';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useHeaderInset } from '../../hooks/useHeaderInset';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'MemberProfile'>;
 
@@ -48,6 +50,8 @@ interface MemberVotedItem {
 }
 
 export default function MemberProfileScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
+  const topInset = useHeaderInset();
   const { clubId, userId } = route.params;
   const { colors } = useTheme();
   const { user: currentUser } = useAuthStore();
@@ -298,7 +302,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingTop: topInset, paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

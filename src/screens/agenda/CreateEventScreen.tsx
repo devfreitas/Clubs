@@ -19,6 +19,7 @@ import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 const schema = z.object({
   title: z
@@ -42,6 +43,7 @@ type FormData = z.infer<typeof schema>;
 type Props = NativeStackScreenProps<ClubsStackParamList, 'CreateEvent'>;
 
 export default function CreateEventScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
   const { clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -116,7 +118,7 @@ export default function CreateEventScreen({ route, navigation }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabInset }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >

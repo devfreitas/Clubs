@@ -17,10 +17,12 @@ import type { ClubsStackParamList } from '../../types';
 import ClubCard from '../../components/clubs/ClubCard';
 import Button from '../../components/ui/Button';
 import ScreenHeader from '../../components/ui/ScreenHeader';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubList'>;
 
 export default function ClubListScreen({ navigation }: Props) {
+  const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const { user } = useAuthStore();
   const { clubs, isLoading, fetchClubs } = useClubsStore();
@@ -96,7 +98,7 @@ export default function ClubListScreen({ navigation }: Props) {
       <FlatList
         data={clubs}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={isLoading}

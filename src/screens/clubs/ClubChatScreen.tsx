@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,10 +10,12 @@ import {
   Pressable,
   ActivityIndicator,
   Alert,
+  type NativeSyntheticEvent,
+  type NativeScrollEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isSameDay, isSameYear, isToday, isYesterday } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
@@ -23,8 +25,23 @@ import { supabase } from '../../lib/supabase';
 import { readableOn } from '../../lib/colorUtils';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, ClubMessage } from '../../types';
+import Avatar from '../../components/ui/Avatar';
+import { FloatingTitle } from '../../components/ui/FloatingHeader';
+import { useHeaderInset } from '../../hooks/useHeaderInset';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const PAGE_SIZE = 50;
+const GROUP_GAP_MS = 5 * 60 * 1000; // mensagens do mesmo autor até 5 min formam um bloco
+const AVATAR = 28;
+
+function dayLabel(iso: string): string {
+  const d = parseISO(iso);
+  if (isToday(d)) return 'Hoje';
+  if (isYesterday(d)) return 'Ontem';
+  return format(d, isSameYear(d, new Date()) ? "EEE, d 'de' MMM" : "d 'de' MMM 'de' yyyy", {
+    locale: ptBR,
+  });
+}
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubChat'>;
 
@@ -32,6 +49,10 @@ export default function ClubChatScreen({ route, navigation }: Props) {
   const { clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
+  const insets = useSafeAreaInsets();
+  const topInset = useHeaderInset();
+  // a tab bar some aqui; o campo respeita a área segura
+  const composerBottom = Math.max(insets.bottom, Spacing.sm);
 
   const [messages, setMessages] = useState<ClubMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -45,8 +66,47 @@ export default function ClubChatScreen({ route, navigation }: Props) {
   } | null>(null);
   const [clubColor, setClubColor] = useState<string>(colors.accent);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [clubName, setClubName] = useState('');
+  const [memberCount, setMemberCount] = useState<number | null>(null);
+  const [showJump, setShowJump] = useState(false);
 
   const flatListRef = useRef<FlatList>(null);
+
+  // Título com o nome do clube e, embaixo, quantos membros participam
+  useLayoutEffect(() => {
+    if (!clubName) return;
+    navigation.setOptions({
+      title: clubName,
+      headerTitle: () => (
+        <FloatingTitle>
+        <View style={{ alignItems: 'center' }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: colors.text,
+              fontFamily: Typography.fontFamily.display,
+              fontSize: Typography.size.lg,
+              maxWidth: 240,
+            }}
+          >
+            {clubName}
+          </Text>
+          {memberCount ? (
+            <Text
+              style={{
+                color: colors.textSecondary,
+                fontFamily: Typography.fontFamily.body,
+                fontSize: Typography.size.xs,
+              }}
+            >
+              {memberCount} {memberCount === 1 ? 'membro' : 'membros'}
+            </Text>
+          ) : null}
+        </View>
+        </FloatingTitle>
+      ),
+    });
+  }, [navigation, clubName, memberCount, colors]);
 
   // ── Carregar Mensagens Iniciais e Dados do Clube ──
   const loadInitialData = useCallback(async () => {
@@ -58,9 +118,15 @@ export default function ClubChatScreen({ route, navigation }: Props) {
         .single();
 
       if (club) {
-        navigation.setOptions({ title: club.name });
+        setClubName(club.name);
         if (club.color) setClubColor(club.color);
       }
+
+      const { count } = await supabase
+        .from('club_members')
+        .select('user_id', { count: 'exact', head: true })
+        .eq('club_id', clubId);
+      if (typeof count === 'number') setMemberCount(count);
 
       if (user) {
         const { data: member } = await supabase
@@ -275,24 +341,27 @@ export default function ClubChatScreen({ route, navigation }: Props) {
     Alert.alert(authorName, undefined, buttons);
   }
 
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const away = e.nativeEvent.contentOffset.y > 420;
+    if (away !== showJump) setShowJump(away);
+  };
+
   if (loading) {
     return (
-      <View
-        style={[
-          styles.centerContainer,
-          { backgroundColor: colors.background },
-        ]}
-      >
+      <View style={[styles.centerContainer, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.accent} />
       </View>
     );
   }
 
+  const myInk = readableOn(clubColor, '#262D28', '#FFFFFF');
+  const canSend = inputText.trim().length > 0 && !sending;
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      keyboardVerticalOffset={0}
     >
       {/* ── Lista de Mensagens (Invertida) ── */}
       <FlatList
@@ -300,9 +369,12 @@ export default function ClubChatScreen({ route, navigation }: Props) {
         data={messages}
         inverted
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: topInset }]}
         onEndReached={loadOlderMessages}
         onEndReachedThreshold={0.3}
+        onScroll={onScroll}
+        scrollEventThrottle={64}
+        keyboardShouldPersistTaps="handled"
         ListFooterComponent={
           loadingMore ? (
             <View style={{ paddingVertical: Spacing.md, alignItems: 'center' }}>
@@ -312,225 +384,251 @@ export default function ClubChatScreen({ route, navigation }: Props) {
         }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <View
-              style={[
-                styles.emptyIconCircle,
-                { backgroundColor: `${clubColor}15` },
-              ]}
-            >
-              <Ionicons
-                name="chatbubbles-outline"
-                size={36}
-                color={clubColor}
-              />
+            <View style={[styles.emptyIconCircle, { backgroundColor: `${clubColor}22` }]}>
+              <Ionicons name="chatbubbles-outline" size={32} color={colors.text} />
             </View>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              Chat do Clube
+              Comece a conversa
             </Text>
             <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-              Este é o espaço para os membros trocarem ideias sobre leituras,
-              sugerirem temas e combinarem os encontros. Seja o primeiro a mandar
-              uma mensagem!
+              Combine encontros, compartilhe o que está lendo e sugira temas. Segure
+              uma mensagem para responder, copiar ou apagar.
             </Text>
           </View>
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const isMine = item.user_id === user?.id;
           // O apelido só aparece aqui no chat; em todo o resto vale o nome.
           const authorName =
             item.user?.nickname?.trim() || item.user?.full_name || 'Membro';
-          const myInk = readableOn(clubColor, '#262D28', '#FFFFFF');
+
+          // vizinhas na lista: a lista é invertida, então index+1 é a mais antiga
+          const older = messages[index + 1];
+          const newer = messages[index - 1];
+          const at = parseISO(item.created_at);
+          const joinsOlder =
+            !!older &&
+            older.user_id === item.user_id &&
+            isSameDay(parseISO(older.created_at), at) &&
+            at.getTime() - parseISO(older.created_at).getTime() < GROUP_GAP_MS;
+          const joinsNewer =
+            !!newer &&
+            newer.user_id === item.user_id &&
+            isSameDay(parseISO(newer.created_at), at) &&
+            parseISO(newer.created_at).getTime() - at.getTime() < GROUP_GAP_MS;
+          const isFirst = !joinsOlder; // topo do bloco
+          const isLast = !joinsNewer; // base do bloco
+          const showDay = !older || !isSameDay(parseISO(older.created_at), at);
 
           const quoteMatch = item.content.match(/^> ([^\n]+)\n\n([\s\S]*)$/);
           const quoteLine = quoteMatch ? quoteMatch[1] : null;
           const bodyText = quoteMatch ? quoteMatch[2] : item.content;
 
+          const corner = (isLastOrFirst: boolean) => (isLastOrFirst ? 4 : 8);
+          const bubbleShape = isMine
+            ? {
+                borderTopRightRadius: isFirst ? Radius.lg : 8,
+                borderBottomRightRadius: corner(isLast),
+              }
+            : {
+                borderTopLeftRadius: isFirst ? Radius.lg : 8,
+                borderBottomLeftRadius: corner(isLast),
+              };
+
           return (
-            <Pressable
-              onLongPress={() => handleMessageActions(item, authorName)}
-              style={[
-                styles.messageRow,
-                isMine ? styles.myRow : styles.otherRow,
-              ]}
-            >
+            <View>
+              {showDay ? (
+                <View style={styles.dayWrap}>
+                  <View style={[styles.dayPill, { backgroundColor: colors.surfaceElevated }]}>
+                    <Text style={[styles.dayText, { color: colors.textSecondary }]}>
+                      {dayLabel(item.created_at)}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
               <View
                 style={[
-                  styles.bubble,
-                  isMine
-                    ? [
-                        styles.myBubble,
-                        {
-                          backgroundColor: clubColor,
-                        },
-                      ]
-                    : [
-                        styles.otherBubble,
-                        {
-                          backgroundColor: colors.surfaceElevated,
-                          borderColor: colors.border,
-                        },
-                      ],
+                  styles.messageRow,
+                  isMine ? styles.myRow : styles.otherRow,
+                  { marginBottom: isLast ? Spacing.md : 2 },
                 ]}
               >
-                {!isMine && (
-                  <Pressable
-                    onPress={() =>
-                      navigation.navigate('MemberProfile', {
-                        clubId,
-                        userId: item.user_id,
-                      })
-                    }
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Ver perfil de ${authorName}`}
-                  >
-                    <Text
-                      style={[
-                        styles.authorName,
-                        { color: clubColor },
-                      ]}
-                    >
-                      {authorName}
-                    </Text>
-                  </Pressable>
-                )}
-
-                {quoteLine ? (
-                  <View
-                    style={[
-                      styles.quoteBox,
-                      {
-                        borderLeftColor: isMine ? myInk : clubColor,
-                        backgroundColor: isMine
-                          ? 'rgba(0,0,0,0.12)'
-                          : colors.accentMuted,
-                      },
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={2}
-                      style={[
-                        styles.quoteText,
-                        { color: isMine ? myInk : colors.textSecondary },
-                      ]}
-                    >
-                      {quoteLine}
-                    </Text>
+                {/* Avatar só na base do bloco; nos demais, um espaço do mesmo tamanho */}
+                {!isMine ? (
+                  <View style={styles.avatarSlot}>
+                    {isLast ? (
+                      <Pressable
+                        onPress={() =>
+                          navigation.navigate('MemberProfile', {
+                            clubId,
+                            userId: item.user_id,
+                          })
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ver perfil de ${authorName}`}
+                      >
+                        <Avatar
+                          uri={item.user?.avatar_url}
+                          name={item.user?.full_name}
+                          size={AVATAR}
+                          color={clubColor}
+                        />
+                      </Pressable>
+                    ) : null}
                   </View>
                 ) : null}
 
-                <Text
+                <Pressable
+                  onLongPress={() => handleMessageActions(item, authorName)}
+                  delayLongPress={280}
                   style={[
-                    styles.messageText,
-                    { color: isMine ? myInk : colors.text },
+                    styles.bubble,
+                    bubbleShape,
+                    isMine
+                      ? { backgroundColor: clubColor }
+                      : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
                   ]}
                 >
-                  {bodyText}
-                </Text>
+                  {!isMine && isFirst ? (
+                    <Text style={[styles.authorName, { color: colors.textSecondary }]}>
+                      {authorName}
+                    </Text>
+                  ) : null}
 
-                <Text
-                  style={[
-                    styles.timeText,
-                    {
-                      color: isMine ? `${myInk}B3` : colors.textSecondary,
-                    },
-                  ]}
-                >
-                  {format(parseISO(item.created_at), 'HH:mm', { locale: ptBR })}
-                </Text>
+                  {quoteLine ? (
+                    <View
+                      style={[
+                        styles.quoteBox,
+                        {
+                          borderLeftColor: isMine ? myInk : clubColor,
+                          backgroundColor: isMine ? 'rgba(0,0,0,0.12)' : colors.surfaceElevated,
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={2}
+                        style={[styles.quoteText, { color: isMine ? myInk : colors.textSecondary }]}
+                      >
+                        {quoteLine}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  <Text style={[styles.messageText, { color: isMine ? myInk : colors.text }]}>
+                    {bodyText}
+                  </Text>
+
+                  {isLast ? (
+                    <Text
+                      style={[
+                        styles.timeText,
+                        { color: isMine ? `${myInk}B3` : colors.textDisabled },
+                      ]}
+                    >
+                      {format(at, 'HH:mm', { locale: ptBR })}
+                    </Text>
+                  ) : null}
+                </Pressable>
               </View>
-            </Pressable>
+            </View>
           );
         }}
       />
 
-      {/* ── Barra de Resposta ── */}
-      {replyingTo ? (
-        <View
-          style={[
-            styles.replyBar,
-            { backgroundColor: colors.surface, borderTopColor: colors.border },
+      {/* Voltar para as mensagens mais recentes */}
+      {showJump ? (
+        <Pressable
+          onPress={() => flatListRef.current?.scrollToOffset({ offset: 0, animated: true })}
+          accessibilityRole="button"
+          accessibilityLabel="Ir para a última mensagem"
+          style={({ pressed }) => [
+            styles.jumpBtn,
+            { bottom: 76 + composerBottom, backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <View style={[styles.replyBarLine, { backgroundColor: clubColor }]} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.replyAuthor, { color: clubColor }]}>
-              Respondendo a {replyingTo.author}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[styles.replyExcerpt, { color: colors.textSecondary }]}
-            >
-              {replyingTo.excerpt}
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => setReplyingTo(null)}
-            hitSlop={8}
-            accessibilityLabel="Cancelar resposta"
-          >
-            <Ionicons name="close" size={18} color={colors.textSecondary} />
-          </Pressable>
-        </View>
+          <Ionicons name="chevron-down" size={20} color={colors.text} />
+        </Pressable>
       ) : null}
 
-      {/* ── Barra de Input Inferior ── */}
-      <View
-        style={[
-          styles.inputBar,
-          {
-            backgroundColor: colors.surface,
-            borderTopColor: colors.border,
-          },
-        ]}
-      >
-        <TextInput
-          placeholder="Mensagem para o clube..."
-          placeholderTextColor={colors.textDisabled}
-          value={inputText}
-          onChangeText={setInputText}
-          multiline
-          maxLength={1000}
-          style={[
-            styles.textInput,
-            {
-              backgroundColor: colors.surfaceElevated,
-              borderColor: colors.border,
-              color: colors.text,
-            },
-          ]}
-        />
+      {/* ── Composer ── */}
+      <View style={[styles.composer, { paddingBottom: composerBottom }]}>
+        {replyingTo ? (
+          <View
+            style={[
+              styles.replyBar,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={[styles.replyBarLine, { backgroundColor: clubColor }]} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.replyAuthor, { color: colors.text }]}>
+                Respondendo a {replyingTo.author}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.replyExcerpt, { color: colors.textSecondary }]}
+              >
+                {replyingTo.excerpt}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => setReplyingTo(null)}
+              hitSlop={10}
+              accessibilityLabel="Cancelar resposta"
+            >
+              <Ionicons name="close" size={18} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+        ) : null}
 
-        <Pressable
-          onPress={handleSend}
-          disabled={!inputText.trim() || sending}
-          style={({ pressed }) => [
-            styles.sendBtn,
-            {
-              backgroundColor: inputText.trim() ? clubColor : colors.surfaceElevated,
-              opacity: pressed ? 0.75 : 1,
-            },
+        <View
+          style={[
+            styles.field,
+            { backgroundColor: colors.surface, borderColor: colors.border },
           ]}
         >
-          {sending ? (
-            <ActivityIndicator size="small" color={colors.onAccent} />
-          ) : (
-            <Ionicons
-              name="send"
-              size={18}
-              color={inputText.trim() ? colors.onAccent : colors.textDisabled}
-            />
-          )}
-        </Pressable>
+          <TextInput
+            placeholder="Escreva para o clube"
+            placeholderTextColor={colors.textDisabled}
+            value={inputText}
+            onChangeText={setInputText}
+            multiline
+            maxLength={1000}
+            accessibilityLabel="Mensagem para o clube"
+            style={[styles.textInput, { color: colors.text }]}
+          />
+          <Pressable
+            onPress={handleSend}
+            disabled={!canSend}
+            accessibilityRole="button"
+            accessibilityLabel="Enviar mensagem"
+            style={({ pressed }) => [
+              styles.sendBtn,
+              {
+                backgroundColor: canSend ? clubColor : colors.surfaceElevated,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            {sending ? (
+              <ActivityIndicator size="small" color={myInk} />
+            ) : (
+              <Ionicons
+                name="arrow-up"
+                size={20}
+                color={canSend ? myInk : colors.textDisabled}
+              />
+            )}
+          </Pressable>
+        </View>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   centerContainer: {
     flex: 1,
     alignItems: 'center',
@@ -538,76 +636,107 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
   },
   listContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
   },
   emptyContainer: {
     transform: [{ scaleY: -1 }], // Desinverte o empty state da FlatList inverted
     alignItems: 'center',
     padding: Spacing['2xl'],
     marginTop: Spacing['2xl'],
+    gap: Spacing.sm,
   },
   emptyIconCircle: {
-    width: 72,
-    height: 72,
+    width: 68,
+    height: 68,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.xs,
   },
   emptyTitle: {
-    fontSize: Typography.size['2xl'],
+    fontSize: Typography.size.xl,
     fontFamily: Typography.fontFamily.display,
     textAlign: 'center',
-    marginBottom: Spacing.xs,
   },
   emptySubtitle: {
-    fontSize: Typography.size.sm,
+    fontSize: Typography.size.md,
     fontFamily: Typography.fontFamily.body,
     textAlign: 'center',
-    lineHeight: Typography.size.sm * 1.5,
+    lineHeight: Typography.size.md * 1.5,
   },
-  messageRow: {
-    flexDirection: 'row',
-    marginBottom: Spacing.xs,
-  },
-  myRow: {
-    justifyContent: 'flex-end',
-  },
-  otherRow: {
-    justifyContent: 'flex-start',
-  },
-  bubble: {
-    maxWidth: '82%',
+
+  // dia
+  dayWrap: { alignItems: 'center', marginVertical: Spacing.md },
+  dayPill: {
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+  },
+  dayText: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+    textTransform: 'capitalize',
+  },
+
+  // mensagens
+  messageRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  myRow: { justifyContent: 'flex-end' },
+  otherRow: { justifyContent: 'flex-start' },
+  avatarSlot: { width: AVATAR, marginRight: Spacing.sm },
+  bubble: {
+    maxWidth: '78%',
+    paddingHorizontal: Spacing.md,
+    paddingTop: 7,
+    paddingBottom: 7,
     borderRadius: Radius.lg,
-    gap: 3,
-  },
-  myBubble: {
-    borderBottomRightRadius: 4,
-  },
-  otherBubble: {
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
+    gap: 2,
   },
   authorName: {
-    fontSize: Typography.size.xs - 1,
-    fontFamily: Typography.fontFamily.bodyBold,
-    marginBottom: 1,
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodySemiBold,
   },
   quoteBox: {
-    borderLeftWidth: 2,
+    borderLeftWidth: 3,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 4,
     borderRadius: Radius.sm,
-    marginBottom: 2,
+    marginVertical: 2,
   },
   quoteText: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.body,
-    fontStyle: 'italic',
+  },
+  messageText: {
+    fontSize: Typography.size.md,
+    fontFamily: Typography.fontFamily.body,
+    lineHeight: Typography.size.md * 1.4,
+  },
+  timeText: {
+    fontSize: Typography.size.xs - 1,
+    fontFamily: Typography.fontFamily.body,
+    alignSelf: 'flex-end',
+  },
+
+  jumpBtn: {
+    position: 'absolute',
+    right: Spacing.lg,
+    bottom: 84,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // composer
+  composer: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.xs,
+    paddingBottom: Spacing.sm,
+    gap: Spacing.xs,
   },
   replyBar: {
     flexDirection: 'row',
@@ -615,13 +744,10 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.md,
+    borderWidth: 1,
   },
-  replyBarLine: {
-    width: 3,
-    height: 28,
-    borderRadius: 2,
-  },
+  replyBarLine: { width: 3, height: 28, borderRadius: 2 },
   replyAuthor: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.bodySemiBold,
@@ -630,42 +756,30 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.body,
   },
-  messageText: {
-    fontSize: Typography.size.md - 1,
-    fontFamily: Typography.fontFamily.body,
-    lineHeight: (Typography.size.md - 1) * 1.4,
-  },
-  timeText: {
-    fontSize: Typography.size.xs - 2,
-    fontFamily: Typography.fontFamily.body,
-    alignSelf: 'flex-end',
-    marginTop: 2,
-  },
-  inputBar: {
+  field: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    borderRadius: 24,
+    paddingLeft: Spacing.lg,
+    paddingRight: 5,
+    paddingVertical: 5,
     gap: Spacing.sm,
   },
   textInput: {
     flex: 1,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.md,
+    maxHeight: 110,
+    minHeight: 36,
     paddingTop: 8,
     paddingBottom: 8,
-    maxHeight: 100,
-    fontSize: Typography.size.md - 1,
+    fontSize: Typography.size.md,
     fontFamily: Typography.fontFamily.body,
   },
   sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.full,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
   },
 });

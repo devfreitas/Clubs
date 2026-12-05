@@ -18,10 +18,14 @@ import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, ClubEvent } from '../../types';
 import Button from '../../components/ui/Button';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useHeaderInset } from '../../hooks/useHeaderInset';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubEventsList'>;
 
 export default function ClubEventsListScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
+  const topInset = useHeaderInset();
   const { clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -142,7 +146,7 @@ export default function ClubEventsListScreen({ route, navigation }: Props) {
       <FlatList
         data={events}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingTop: topInset, paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

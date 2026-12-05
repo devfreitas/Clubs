@@ -22,6 +22,8 @@ import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, Poll, PollOption } from '../../types';
 import Button from '../../components/ui/Button';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useHeaderInset } from '../../hooks/useHeaderInset';
 
 interface OptionWithVotes extends PollOption {
   voteCount: number;
@@ -67,6 +69,8 @@ function AnimatedProgressBar({
 type Props = NativeStackScreenProps<ClubsStackParamList, 'PollDetail'>;
 
 export default function PollDetailScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
+  const topInset = useHeaderInset();
   const { pollId, clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -252,7 +256,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingTop: topInset, paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

@@ -19,6 +19,7 @@ import { noteQuotes } from '../../lib/noteText';
 import type { ClubInterest, ProfileStackParamList } from '../../types';
 import Avatar from '../../components/ui/Avatar';
 import ScreenHeader from '../../components/ui/ScreenHeader';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 const INTEREST_ICON: Record<
   ClubInterest,
@@ -30,6 +31,7 @@ const INTEREST_ICON: Record<
 };
 
 export default function ProfileScreen() {
+  const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
@@ -85,7 +87,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: tabInset }]}>
         <ScreenHeader
           eyebrow="Sua conta"
           title="Perfil"

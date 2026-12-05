@@ -19,10 +19,12 @@ import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'JoinClub'>;
 
 export default function JoinClubScreen({ navigation }: Props) {
+  const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const { fetchClubs } = useClubsStore();
   const [code, setCode] = useState('');
@@ -71,7 +73,7 @@ export default function JoinClubScreen({ navigation }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabInset }]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>

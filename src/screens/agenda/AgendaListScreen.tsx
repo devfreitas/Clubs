@@ -17,6 +17,7 @@ import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import ScreenHeader from '../../components/ui/ScreenHeader';
 import type { AgendaStackParamList, ClubEvent, RsvpStatus } from '../../types';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 interface AgendaEventItem extends ClubEvent {
   club_name: string;
@@ -37,6 +38,7 @@ type AgendaRow =
 type Props = NativeStackScreenProps<AgendaStackParamList, 'AgendaList'>;
 
 export default function AgendaListScreen({ navigation }: Props) {
+  const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
   const [events, setEvents] = useState<AgendaEventItem[]>([]);
@@ -336,7 +338,7 @@ export default function AgendaListScreen({ navigation }: Props) {
         keyExtractor={(item, i) =>
           item.kind === 'month' ? `m-${item.key}` : `d-${item.day.key}-${i}`
         }
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

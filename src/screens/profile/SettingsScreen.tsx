@@ -9,6 +9,7 @@ import { useThemeStore, type ThemePreference } from '../../store/themeStore';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ProfileStackParamList } from '../../types';
 import appConfig from '../../../app.json';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Settings'>;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -88,6 +89,7 @@ function Row({
 }
 
 export default function SettingsScreen({ navigation }: Props) {
+  const tabInset = useTabBarInset();
   const { colors, isDark } = useTheme();
   const { user, signOut } = useAuthStore();
   const preference = useThemeStore((s) => s.preference);
@@ -103,7 +105,7 @@ export default function SettingsScreen({ navigation }: Props) {
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.scroll}
+      contentContainerStyle={[styles.scroll, { paddingBottom: tabInset }]}
       showsVerticalScrollIndicator={false}
     >
       {/* ── Aparência ── */}

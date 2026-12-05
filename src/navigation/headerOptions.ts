@@ -1,5 +1,7 @@
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
+import React from 'react';
 import { Colors, Typography } from '../constants/theme';
+import { FloatingBackButton, FloatingTitle } from '../components/ui/FloatingHeader';
 
 type ThemeColors = typeof Colors.dark | typeof Colors.light;
 
@@ -24,5 +26,23 @@ export function getStackScreenOptions(
     headerShadowVisible: false,
     headerBackButtonDisplayMode: 'minimal',
     contentStyle: { backgroundColor: colors.background },
+  };
+}
+
+/**
+ * Cabeçalho flutuante: transparente, só com um botão de voltar redondo e o título em
+ * cápsula. O conteúdo passa por trás, como na tab bar. As telas usam `useHeaderInset()`
+ * para começar abaixo dele.
+ */
+export function getFloatingStackScreenOptions(
+  colors: ThemeColors
+): NativeStackNavigationOptions {
+  return {
+    ...getStackScreenOptions(colors),
+    headerTransparent: true,
+    headerStyle: { backgroundColor: 'transparent' },
+    headerBackVisible: false,
+    headerLeft: () => React.createElement(FloatingBackButton),
+    headerTitle: ({ children }) => React.createElement(FloatingTitle, null, children),
   };
 }

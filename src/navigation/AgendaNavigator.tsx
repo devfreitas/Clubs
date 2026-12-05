@@ -2,7 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { AgendaStackParamList } from '../types';
 import { useTheme } from '../hooks/useTheme';
-import { getStackScreenOptions } from './headerOptions';
+import { getFloatingStackScreenOptions } from './headerOptions';
 
 import AgendaListScreen from '../screens/agenda/AgendaListScreen';
 import EventDetailScreen from '../screens/agenda/EventDetailScreen';
@@ -15,7 +15,7 @@ export default function AgendaNavigator() {
 
   return (
     <Stack.Navigator
-      screenOptions={getStackScreenOptions(colors)}
+      screenOptions={getFloatingStackScreenOptions(colors)}
     >
       <Stack.Screen
         name="AgendaList"

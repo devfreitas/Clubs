@@ -18,6 +18,8 @@ import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, Poll } from '../../types';
 import Button from '../../components/ui/Button';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useHeaderInset } from '../../hooks/useHeaderInset';
 
 interface PollWithMeta extends Poll {
   votes_count: number;
@@ -26,6 +28,8 @@ interface PollWithMeta extends Poll {
 type Props = NativeStackScreenProps<ClubsStackParamList, 'PollsList'>;
 
 export default function PollsListScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
+  const topInset = useHeaderInset();
   const { clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -162,7 +166,7 @@ export default function PollsListScreen({ route, navigation }: Props) {
       <FlatList
         data={polls}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingTop: topInset, paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

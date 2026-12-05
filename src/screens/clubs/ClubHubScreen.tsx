@@ -34,6 +34,8 @@ import type {
   User,
 } from '../../types';
 import Avatar from '../../components/ui/Avatar';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useHeaderHeight } from '@react-navigation/elements';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -73,6 +75,8 @@ function getEventCountdown(dateString: string): string | null {
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubHub'>;
 
 export default function ClubHubScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
+  const headerHeight = useHeaderHeight();
   const { clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -392,10 +396,31 @@ export default function ClubHubScreen({ route, navigation }: Props) {
   const clubColor = club.color || colors.accent;
   const isAdmin = club.my_role === 'admin';
 
+
+  const onClub = readableOn(clubColor);
+  const memberLabel = `${club.member_count} ${
+    club.member_count === 1 ? 'membro' : 'membros'
+  }`;
+  const eventDate = nextEvent ? parseISO(nextEvent.date) : null;
+  const eventValid = !!eventDate && !isNaN(eventDate.getTime());
+  const countdown = nextEvent ? getEventCountdown(nextEvent.date) : null;
+
+  const rsvpOptions: {
+    key: RsvpStatus;
+    label: string;
+    icon: React.ComponentProps<typeof Ionicons>['name'];
+    fill: string;
+    ink: string;
+  }[] = [
+    { key: 'going', label: 'Vou', icon: 'checkmark', fill: colors.success, ink: '#FFFFFF' },
+    { key: 'maybe', label: 'Talvez', icon: 'help', fill: colors.accent, ink: colors.onAccent },
+    { key: 'not_going', label: 'Não vou', icon: 'close', fill: colors.error, ink: '#FFFFFF' },
+  ];
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -405,817 +430,421 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           />
         }
       >
-        {/* ── Banner Superior do Clube ── */}
-        <View
-          style={[
-            styles.bannerCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          {/* Top strip com cor personalizada */}
+        {/* ── Capa ── */}
+        <View style={[styles.cover, { height: 148 + headerHeight, backgroundColor: clubColor }]}>
           {club.cover_url ? (
             <Image
               source={{ uri: club.cover_url }}
-              style={styles.bannerCover}
+              style={StyleSheet.absoluteFill}
               resizeMode="cover"
             />
+          ) : (
+            <Text
+              style={[styles.coverInitial, { color: onClub }]}
+              accessible={false}
+            >
+              {club.name.trim().charAt(0).toUpperCase()}
+            </Text>
+          )}
+          <Pressable
+            onPress={() => navigation.navigate('EditClub', { clubId: club.id })}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Configurações do clube"
+            style={({ pressed }) => [
+              styles.gearBtn,
+              { marginTop: Math.max(headerHeight - 44 + 2, Spacing.md) },
+              { backgroundColor: colors.background, opacity: pressed ? 0.8 : 0.94 },
+            ]}
+          >
+            <Ionicons name="settings-outline" size={19} color={colors.text} />
+          </Pressable>
+        </View>
+
+        {/* ── Identidade ── */}
+        <View style={styles.identity}>
+          <View style={styles.pillRow}>
+            <View
+              style={[
+                styles.pill,
+                { backgroundColor: `${clubColor}22`, borderColor: `${clubColor}55` },
+              ]}
+            >
+              <Text style={[styles.pillText, { color: colors.text }]}>
+                {club.type.toUpperCase()}
+              </Text>
+            </View>
+            {isAdmin ? (
+              <View style={[styles.pill, { borderColor: colors.border }]}>
+                <Ionicons name="shield-checkmark" size={11} color={colors.textSecondary} />
+                <Text style={[styles.pillText, { color: colors.textSecondary }]}>
+                  Organizador
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <Text style={[styles.clubName, { color: colors.text }]} numberOfLines={3}>
+            {club.name}
+          </Text>
+
+          {club.description ? (
+            <Text
+              style={[styles.clubDescription, { color: colors.textSecondary }]}
+              numberOfLines={3}
+            >
+              {club.description}
+            </Text>
           ) : null}
-          <View
-            style={[styles.bannerHeaderColor, { backgroundColor: clubColor }]}
-          />
 
-          <View style={styles.bannerContent}>
-            <View style={styles.badgeRow}>
-              <View style={styles.badgeGroup}>
-                <View
-                  style={[
-                    styles.typeBadge,
-                    {
-                      backgroundColor: `${clubColor}20`,
-                      borderColor: `${clubColor}50`,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.typeText, { color: clubColor }]}>
-                    {club.type.toUpperCase()}
-                  </Text>
-                </View>
-
-                {isAdmin && (
+          <View style={styles.metaRow}>
+            <Pressable
+              onPress={() => navigation.navigate('ClubMembers', { clubId: club.id })}
+              accessibilityRole="button"
+              accessibilityLabel={`Membros do clube, ${memberLabel}. Ver todos`}
+              style={({ pressed }) => [styles.membersBtn, { opacity: pressed ? 0.75 : 1 }]}
+            >
+              <View style={styles.avatarStack}>
+                {memberPreview.slice(0, 4).map((m, i) => (
                   <View
+                    key={m.user_id}
                     style={[
-                      styles.adminBadge,
+                      styles.stackItem,
                       {
-                        backgroundColor: colors.surfaceElevated,
-                        borderColor: colors.border,
+                        marginLeft: i === 0 ? 0 : -10,
+                        backgroundColor: colors.background,
+                        zIndex: 10 - i,
                       },
                     ]}
                   >
-                    <Ionicons name="shield-checkmark" size={12} color={clubColor} />
-                    <Text style={[styles.adminText, { color: clubColor }]}>
-                      Organizador
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {/* Botão de Configurações do Clube */}
-              <Pressable
-                onPress={() =>
-                  navigation.navigate('EditClub', { clubId: club.id })
-                }
-                style={({ pressed }) => [
-                  styles.settingsBtn,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
-                hitSlop={8}
-                accessibilityLabel="Configurações do clube"
-              >
-                <Ionicons
-                  name="settings-outline"
-                  size={18}
-                  color={colors.textSecondary}
-                />
-              </Pressable>
-            </View>
-
-            <Text
-              style={[styles.clubName, { color: colors.text }]}
-              numberOfLines={3}
-              ellipsizeMode="tail"
-            >
-              {club.name}
-            </Text>
-
-            {club.description ? (
-              <Text
-                style={[styles.clubDescription, { color: colors.textSecondary }]}
-                numberOfLines={4}
-                ellipsizeMode="tail"
-              >
-                {club.description}
-              </Text>
-            ) : null}
-
-            {/* Ações de convite e membros */}
-            <View style={styles.inviteRow}>
-              <Pressable
-                onPress={handleCopyInviteCode}
-                style={({ pressed }) => [
-                  styles.inviteCodeBadge,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={copiedCode ? 'checkmark' : 'key-outline'}
-                  size={14}
-                  color={copiedCode ? colors.success : colors.accent}
-                />
-                <Text
-                  style={[
-                    styles.inviteCodeText,
-                    {
-                      color: copiedCode ? colors.success : colors.text,
-                    },
-                  ]}
-                >
-                  {copiedCode ? 'Copiado!' : `Código: ${club.invite_code}`}
-                </Text>
-              </Pressable>
-
-            </View>
-          </View>
-        </View>
-
-        {/* ── Chat do clube: entrada principal ── */}
-        <Pressable
-          onPress={() => navigation.navigate('ClubChat', { clubId: club.id })}
-          accessibilityRole="button"
-          accessibilityLabel="Abrir o chat do clube"
-          style={({ pressed }) => [
-            styles.chatCard,
-            { backgroundColor: clubColor, opacity: pressed ? 0.92 : 1 },
-          ]}
-        >
-          <View
-            style={[
-              styles.chatCardIcon,
-              { backgroundColor: `${readableOn(clubColor)}22` },
-            ]}
-          >
-            <Ionicons name="chatbubbles" size={28} color={readableOn(clubColor)} />
-          </View>
-          <View style={styles.chatCardText}>
-            <Text style={[styles.chatCardTitle, { color: readableOn(clubColor) }]}>
-              Chat do clube
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[styles.chatCardSub, { color: readableOn(clubColor) }]}
-            >
-              {lastMessage
-                ? `${lastMessage.author}: ${lastMessage.content}`
-                : 'Comece a conversa com o grupo'}
-            </Text>
-          </View>
-          <Ionicons name="arrow-forward" size={22} color={readableOn(clubColor)} />
-        </Pressable>
-
-        {/* ── Membros: entrada principal para a lista de participantes ── */}
-        <Pressable
-          onPress={() => navigation.navigate('ClubMembers', { clubId: club.id })}
-          accessibilityRole="button"
-          accessibilityLabel={`Membros do clube, ${club.member_count} ${
-            club.member_count === 1 ? 'participante' : 'participantes'
-          }. Ver todos`}
-          style={({ pressed }) => [
-            styles.membersCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <View style={styles.avatarStack}>
-            {memberPreview.slice(0, 3).map((m, i) => (
-              <View
-                key={m.user_id}
-                style={[
-                  styles.stackItem,
-                  {
-                    marginLeft: i === 0 ? 0 : -12,
-                    backgroundColor: colors.surface,
-                    zIndex: 10 - i,
-                  },
-                ]}
-              >
-                <Avatar
-                  uri={m.user?.avatar_url}
-                  name={m.user?.full_name}
-                  size={38}
-                  color={clubColor}
-                />
-              </View>
-            ))}
-            {club.member_count > 3 ? (
-              <View
-                style={[
-                  styles.stackItem,
-                  styles.stackMore,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.surface,
-                  },
-                ]}
-              >
-                <Text style={[styles.stackMoreText, { color: colors.textSecondary }]}>
-                  +{club.member_count - 3}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          <View style={styles.membersCardText}>
-            <Text style={[styles.membersCardTitle, { color: colors.text }]}>
-              Membros
-            </Text>
-            <Text
-              style={[styles.membersCardSub, { color: colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              {club.member_count}{' '}
-              {club.member_count === 1 ? 'membro' : 'membros'}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.membersCardChevron,
-              { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
-            ]}
-          >
-            <Ionicons name="chevron-forward" size={18} color={colors.text} />
-          </View>
-        </Pressable>
-
-        {/* ── Material Atual em Foco (Livro, Filme, Tema) ── */}
-        <View
-          style={[
-            styles.sectionCard,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionTitleWithIcon}>
-              <Ionicons name="bookmark-outline" size={18} color={clubColor} />
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Tema / Material Atual
-              </Text>
-            </View>
-
-            {isAdmin && !isEditingMaterial && (
-              <Pressable
-                onPress={() => toggleEditingMaterial(true)}
-                style={({ pressed }) => [
-                  styles.smallActionBtn,
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}
-                hitSlop={8}
-                accessibilityLabel="Alterar material atual"
-              >
-                <Ionicons name="pencil-outline" size={14} color={clubColor} />
-                <Text style={[styles.smallActionText, { color: clubColor }]}>
-                  Alterar
-                </Text>
-              </Pressable>
-            )}
-          </View>
-
-          {isEditingMaterial ? (
-            <View style={styles.editMaterialBox}>
-              <TextInput
-                placeholder="Ex: Dom Casmurro — Machado de Assis"
-                placeholderTextColor={colors.textDisabled}
-                value={materialInput}
-                onChangeText={setMaterialInput}
-                maxLength={120}
-                returnKeyType="done"
-                onSubmitEditing={handleSaveMaterial}
-                style={[
-                  styles.materialInput,
-                  {
-                    color: colors.text,
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                  },
-                ]}
-                autoFocus
-              />
-              <View style={styles.materialActions}>
-                <Pressable
-                  onPress={() => toggleEditingMaterial(false)}
-                  style={styles.cancelBtn}
-                  hitSlop={8}
-                >
-                  <Text style={[styles.cancelText, { color: colors.textSecondary }]}>
-                    Cancelar
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={handleSaveMaterial}
-                  disabled={savingMaterial}
-                  style={[styles.saveBtn, { backgroundColor: clubColor }]}
-                  hitSlop={8}
-                >
-                  {savingMaterial ? (
-                    <ActivityIndicator size="small" color={colors.onAccent} />
-                  ) : (
-                    <Text style={[styles.saveBtnText, { color: colors.onAccent }]}>Salvar</Text>
-                  )}
-                </Pressable>
-              </View>
-            </View>
-          ) : club.current_material ? (
-            <View
-              style={[
-                styles.materialBox,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <View style={styles.materialHeaderRow}>
-                <View
-                  style={[
-                    styles.readingPill,
-                    {
-                      backgroundColor: `${clubColor}15`,
-                      borderColor: `${clubColor}35`,
-                    },
-                  ]}
-                >
-                  <Ionicons name="bookmark" size={10} color={clubColor} />
-                  <Text style={[styles.readingPillText, { color: clubColor }]}>
-                    OBRA EM PAUTA
-                  </Text>
-                </View>
-                <Text style={[styles.readingHint, { color: colors.textSecondary }]}>
-                  Ciclo ativo
-                </Text>
-              </View>
-
-              <Text
-                style={[styles.materialTitle, { color: colors.text }]}
-                numberOfLines={3}
-                ellipsizeMode="tail"
-              >
-                {`“${club.current_material}”`}
-              </Text>
-            </View>
-          ) : (
-            <View
-              style={[
-                styles.emptyContainer,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Ionicons
-                name="book-outline"
-                size={24}
-                color={colors.textDisabled}
-                style={{ marginBottom: 2 }}
-              />
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                Nenhum livro ou obra em debate no momento.
-              </Text>
-              {isAdmin && (
-                <Pressable
-                  onPress={() => toggleEditingMaterial(true)}
-                  style={[styles.emptyActionBtn, { borderColor: clubColor }]}
-                  hitSlop={8}
-                >
-                  <Ionicons name="add" size={14} color={clubColor} />
-                  <Text style={[styles.emptyActionText, { color: clubColor }]}>
-                    Definir obra da vez
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
-        </View>
-
-        {/* ── Próximo Encontro ── */}
-        <View
-          style={[
-            styles.sectionCard,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionTitleWithIcon}>
-              <Ionicons name="calendar-outline" size={18} color={clubColor} />
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Próximo Encontro
-              </Text>
-            </View>
-
-            {isAdmin && (
-              <Pressable
-                onPress={() =>
-                  navigation.navigate('CreateEvent', { clubId: club.id })
-                }
-                style={({ pressed }) => [
-                  styles.smallActionBtn,
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}
-                hitSlop={8}
-                accessibilityLabel="Agendar novo encontro"
-              >
-                <Ionicons name="add-circle-outline" size={16} color={clubColor} />
-                <Text style={[styles.smallActionText, { color: clubColor }]}>
-                  Agendar
-                </Text>
-              </Pressable>
-            )}
-          </View>
-
-          {nextEvent ? (
-            <View
-              style={[
-                styles.eventCard,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Pressable
-                onPress={() =>
-                  navigation.navigate('EventDetail', {
-                    eventId: nextEvent.id,
-                    clubId: club.id,
-                  })
-                }
-              >
-                <View style={styles.eventHeaderRow}>
-                  <Text
-                    style={[styles.eventTitle, { color: colors.text }]}
-                    numberOfLines={3}
-                    ellipsizeMode="tail"
-                  >
-                    {nextEvent.title}
-                  </Text>
-                  {getEventCountdown(nextEvent.date) ? (
-                    <View
-                      style={[
-                        styles.countdownBadge,
-                        {
-                          backgroundColor: `${colors.accent}18`,
-                          borderColor: `${colors.accent}40`,
-                        },
-                      ]}
-                    >
-                      <Ionicons name="sparkles" size={11} color={colors.accent} />
-                      <Text
-                        style={[
-                          styles.countdownText,
-                          { color: colors.accent },
-                        ]}
-                      >
-                        {getEventCountdown(nextEvent.date)}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-
-                <View style={styles.eventInfoRow}>
-                  <Ionicons
-                    name="time-outline"
-                    size={14}
-                    color={colors.accent}
-                  />
-                  <Text
-                    style={[styles.eventInfoText, { color: colors.textSecondary }]}
-                    numberOfLines={1}
-                  >
-                    {formatSafeEventDate(nextEvent.date)}
-                  </Text>
-                </View>
-
-                {nextEvent.location && (
-                  <View style={styles.eventInfoRow}>
-                    <Ionicons
-                      name="location-outline"
-                      size={14}
-                      color={colors.accent}
+                    <Avatar
+                      uri={m.user?.avatar_url}
+                      name={m.user?.full_name}
+                      size={30}
+                      color={clubColor}
                     />
-                    <Text
-                      style={[
-                        styles.eventInfoText,
-                        { color: colors.textSecondary },
-                      ]}
-                      numberOfLines={2}
-                      ellipsizeMode="tail"
-                    >
-                      {nextEvent.location}
-                    </Text>
                   </View>
-                )}
-              </Pressable>
-
-              {/* RSVP Rápido */}
-              <View
-                style={[
-                  styles.rsvpContainer,
-                  { borderTopColor: colors.border },
-                ]}
-              >
-                <Text
-                  style={[styles.rsvpLabel, { color: colors.textSecondary }]}
-                >
-                  Sua presença:
-                </Text>
-                <View style={styles.rsvpButtons}>
-                  <Pressable
-                    onPress={() => handleRsvp('going')}
-                    disabled={rsvpLoading}
-                    style={({ pressed }) => [
-                      styles.rsvpBtn,
-                      myRsvp === 'going'
-                        ? {
-                            backgroundColor: colors.success,
-                            borderColor: colors.success,
-                          }
-                        : {
-                            backgroundColor: colors.surface,
-                            borderColor: colors.border,
-                          },
-                      { opacity: pressed || rsvpLoading ? 0.75 : 1 },
-                    ]}
-                    hitSlop={4}
-                    accessibilityLabel="Confirmar presença: Vou"
-                  >
-                    {rsvpLoading && myRsvp === 'going' ? (
-                      <ActivityIndicator size="small" color="#FFF" />
-                    ) : (
-                      <>
-                        <Ionicons
-                          name="checkmark"
-                          size={15}
-                          color={myRsvp === 'going' ? '#FFF' : colors.text}
-                        />
-                        <Text
-                          style={[
-                            styles.rsvpBtnText,
-                            {
-                              color: myRsvp === 'going' ? '#FFF' : colors.text,
-                            },
-                          ]}
-                        >
-                          Vou
-                        </Text>
-                      </>
-                    )}
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => handleRsvp('maybe')}
-                    disabled={rsvpLoading}
-                    style={({ pressed }) => [
-                      styles.rsvpBtn,
-                      myRsvp === 'maybe'
-                        ? {
-                            backgroundColor: `${colors.accent}25`,
-                            borderColor: colors.accent,
-                          }
-                        : {
-                            backgroundColor: colors.surface,
-                            borderColor: colors.border,
-                          },
-                      { opacity: pressed || rsvpLoading ? 0.75 : 1 },
-                    ]}
-                    hitSlop={4}
-                    accessibilityLabel="Confirmar presença: Talvez"
-                  >
-                    {rsvpLoading && myRsvp === 'maybe' ? (
-                      <ActivityIndicator size="small" color={colors.accent} />
-                    ) : (
-                      <>
-                        <Ionicons
-                          name="help-circle-outline"
-                          size={15}
-                          color={
-                            myRsvp === 'maybe'
-                              ? colors.accent
-                              : colors.textSecondary
-                          }
-                        />
-                        <Text
-                          style={[
-                            styles.rsvpBtnText,
-                            {
-                              color:
-                                myRsvp === 'maybe'
-                                  ? colors.accent
-                                  : colors.textSecondary,
-                            },
-                          ]}
-                        >
-                          Talvez
-                        </Text>
-                      </>
-                    )}
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => handleRsvp('not_going')}
-                    disabled={rsvpLoading}
-                    style={({ pressed }) => [
-                      styles.rsvpBtn,
-                      myRsvp === 'not_going'
-                        ? {
-                            backgroundColor: colors.error,
-                            borderColor: colors.error,
-                          }
-                        : {
-                            backgroundColor: colors.surface,
-                            borderColor: colors.border,
-                          },
-                      { opacity: pressed || rsvpLoading ? 0.75 : 1 },
-                    ]}
-                    hitSlop={4}
-                    accessibilityLabel="Confirmar presença: Não vou"
-                  >
-                    {rsvpLoading && myRsvp === 'not_going' ? (
-                      <ActivityIndicator size="small" color="#FFF" />
-                    ) : (
-                      <>
-                        <Ionicons
-                          name="close"
-                          size={15}
-                          color={myRsvp === 'not_going' ? '#FFF' : colors.text}
-                        />
-                        <Text
-                          style={[
-                            styles.rsvpBtnText,
-                            {
-                              color:
-                                myRsvp === 'not_going' ? '#FFF' : colors.text,
-                            },
-                          ]}
-                        >
-                          Não vou
-                        </Text>
-                      </>
-                    )}
-                  </Pressable>
-                </View>
+                ))}
               </View>
-            </View>
-          ) : (
-            <View
-              style={[
-                styles.emptyContainer,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderColor: colors.border,
-                },
+              <Text style={[styles.membersText, { color: colors.text }]}>{memberLabel}</Text>
+              <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
+            </Pressable>
+
+            <Pressable
+              onPress={handleCopyInviteCode}
+              accessibilityRole="button"
+              accessibilityLabel="Copiar código de convite"
+              style={({ pressed }) => [
+                styles.codeBtn,
+                { borderColor: colors.border, opacity: pressed ? 0.75 : 1 },
               ]}
             >
               <Ionicons
-                name="calendar-outline"
-                size={24}
-                color={colors.textDisabled}
-                style={{ marginBottom: 2 }}
+                name={copiedCode ? 'checkmark' : 'copy-outline'}
+                size={14}
+                color={copiedCode ? colors.success : colors.textSecondary}
               />
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                Nenhum encontro agendado no momento.
-              </Text>
-              {isAdmin && (
-                <Pressable
-                  onPress={() =>
-                    navigation.navigate('CreateEvent', { clubId: club.id })
-                  }
-                  style={[styles.emptyActionBtn, { borderColor: clubColor }]}
-                  hitSlop={8}
-                >
-                  <Ionicons name="add" size={14} color={clubColor} />
-                  <Text style={[styles.emptyActionText, { color: clubColor }]}>
-                    Agendar primeiro encontro
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
-
-          {/* Link para ver todos os encontros do clube */}
-          <Pressable
-            onPress={() =>
-              navigation.navigate('ClubEventsList', { clubId: club.id })
-            }
-            style={styles.viewAllEventsBtn}
-            hitSlop={8}
-          >
-            <Text style={[styles.viewAllEventsText, { color: clubColor }]}>
-              Ver histórico de encontros do clube →
-            </Text>
-          </Pressable>
-        </View>
-
-        {/* ── Atalhos de Rituais do Clube ── */}
-        <View style={styles.shortcutsGrid}>
-          {/* Anotações Pessoais */}
-          <Pressable
-            onPress={() =>
-              // As anotações moram no Perfil; abre já filtrado por este clube.
-              (navigation as any).navigate('Profile', {
-                screen: 'NotesList',
-                params: { clubId: club.id },
-              })
-            }
-            style={({ pressed }) => [
-              styles.shortcutCard,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                transform: [{ scale: pressed ? 0.98 : 1 }],
-                opacity: pressed ? 0.88 : 1,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Minhas Anotações do clube"
-          >
-            <View
-              style={[
-                styles.shortcutIconWrap,
-                { backgroundColor: `${clubColor}18` },
-              ]}
-            >
-              <Ionicons name="document-text-outline" size={22} color={clubColor} />
-            </View>
-            <Text style={[styles.shortcutTitle, { color: colors.text }]}>
-              Anotações
-            </Text>
-            <Text
-              style={[
-                styles.shortcutDesc,
-                { color: colors.textSecondary },
-              ]}
-              numberOfLines={2}
-            >
-              Registros e reflexões para o debate
-            </Text>
-          </Pressable>
-
-          {/* Votações */}
-          <Pressable
-            onPress={() =>
-              navigation.navigate('PollsList', { clubId: club.id })
-            }
-            style={({ pressed }) => [
-              styles.shortcutCard,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                transform: [{ scale: pressed ? 0.98 : 1 }],
-                opacity: pressed ? 0.88 : 1,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Votações e enquetes do clube"
-          >
-            <View style={styles.shortcutHeaderRow}>
-              <View
+              <Text
                 style={[
-                  styles.shortcutIconWrap,
-                  { backgroundColor: `${colors.accent}18` },
+                  styles.codeText,
+                  { color: copiedCode ? colors.success : colors.text },
                 ]}
               >
-                <Ionicons
-                  name="stats-chart-outline"
-                  size={22}
-                  color={colors.accent}
-                />
-              </View>
-              {activePoll ? (
-                <View style={[styles.activePollDotWrap, { backgroundColor: colors.accentMuted }]}>
-                  <View style={[styles.activePollDot, { backgroundColor: colors.accent }]} />
-                  <Text style={[styles.activePollBadgeText, { color: colors.accent }]}>Ativa</Text>
-                </View>
+                {copiedCode ? 'Copiado!' : club.invite_code}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.body}>
+          {/* ── Próximo encontro ── */}
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.cardHeader}>
+              <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>
+                PRÓXIMO ENCONTRO
+              </Text>
+              {isAdmin ? (
+                <Pressable
+                  onPress={() => navigation.navigate('CreateEvent', { clubId: club.id })}
+                  hitSlop={8}
+                  accessibilityLabel="Agendar novo encontro"
+                  style={styles.linkBtn}
+                >
+                  <Ionicons name="add" size={16} color={colors.accent} />
+                  <Text style={[styles.linkText, { color: colors.accent }]}>Agendar</Text>
+                </Pressable>
               ) : null}
             </View>
-            <Text style={[styles.shortcutTitle, { color: colors.text }]}>
-              Votações
-            </Text>
-            <Text
-              style={[
-                styles.shortcutDesc,
-                { color: colors.textSecondary },
-              ]}
-              numberOfLines={2}
+
+            {nextEvent && eventValid && eventDate ? (
+              <>
+                <Pressable
+                  onPress={() =>
+                    navigation.navigate('EventDetail', {
+                      eventId: nextEvent.id,
+                      clubId: club.id,
+                    })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`${nextEvent.title}, ${formatSafeEventDate(nextEvent.date)}`}
+                  style={({ pressed }) => [styles.eventRow, { opacity: pressed ? 0.8 : 1 }]}
+                >
+                  <View style={[styles.dateBlock, { backgroundColor: clubColor }]}>
+                    <Text style={[styles.dateDay, { color: onClub }]}>
+                      {format(eventDate, 'dd')}
+                    </Text>
+                    <Text style={[styles.dateMonth, { color: onClub }]}>
+                      {format(eventDate, 'MMM', { locale: ptBR }).replace('.', '').toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.eventText}>
+                    <Text style={[styles.eventTitle, { color: colors.text }]} numberOfLines={2}>
+                      {nextEvent.title}
+                    </Text>
+                    <Text
+                      style={[styles.eventMeta, { color: colors.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {(() => {
+                        const wd = format(eventDate, 'EEEE', { locale: ptBR });
+                        return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${format(eventDate, 'HH:mm')}`;
+                      })()}
+                      {countdown ? `  ·  ${countdown}` : ''}
+                    </Text>
+                    {nextEvent.location ? (
+                      <Text
+                        style={[styles.eventMeta, { color: colors.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {nextEvent.location}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textDisabled} />
+                </Pressable>
+
+                {/* Presença: uma escolha só, em três segmentos */}
+                <View
+                  style={[styles.segmented, { borderColor: colors.border }]}
+                  accessibilityRole="radiogroup"
+                >
+                  {rsvpOptions.map((o, i) => {
+                    const active = myRsvp === o.key;
+                    return (
+                      <Pressable
+                        key={o.key}
+                        onPress={() => handleRsvp(o.key)}
+                        disabled={rsvpLoading}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Presença: ${o.label}`}
+                        style={[
+                          styles.segment,
+                          i > 0 && { borderLeftWidth: 1, borderLeftColor: colors.border },
+                          active && { backgroundColor: o.fill },
+                        ]}
+                      >
+                        <Ionicons
+                          name={o.icon}
+                          size={15}
+                          color={active ? o.ink : colors.textSecondary}
+                        />
+                        <Text
+                          style={[
+                            styles.segmentText,
+                            { color: active ? o.ink : colors.text },
+                          ]}
+                        >
+                          {o.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : (
+              <Text style={[styles.emptyLine, { color: colors.textSecondary }]}>
+                {isAdmin
+                  ? 'Nada marcado ainda. Que tal agendar o primeiro encontro?'
+                  : 'Nenhum encontro marcado por enquanto.'}
+              </Text>
+            )}
+
+            <Pressable
+              onPress={() => navigation.navigate('ClubEventsList', { clubId: club.id })}
+              hitSlop={8}
+              style={[styles.cardFooter, { borderTopColor: colors.border }]}
             >
-              {activePoll
-                ? activePoll.question
-                : 'Decida o próximo livro ou tema'}
-            </Text>
+              <Text style={[styles.linkText, { color: colors.textSecondary }]}>
+                Todos os encontros
+              </Text>
+              <Ionicons name="arrow-forward" size={14} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+
+          {/* ── Chat ── */}
+          <Pressable
+            onPress={() => navigation.navigate('ClubChat', { clubId: club.id })}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir o chat do clube"
+            style={({ pressed }) => [
+              styles.chatCard,
+              { backgroundColor: clubColor, opacity: pressed ? 0.92 : 1 },
+            ]}
+          >
+            <View style={[styles.chatIcon, { backgroundColor: `${onClub}22` }]}>
+              <Ionicons name="chatbubbles" size={22} color={onClub} />
+            </View>
+            <View style={styles.chatText}>
+              <Text style={[styles.chatTitle, { color: onClub }]}>Conversa do clube</Text>
+              <Text numberOfLines={1} style={[styles.chatSub, { color: onClub }]}>
+                {lastMessage
+                  ? `${lastMessage.author}: ${lastMessage.content.replace(/^> [^\n]+\n\n/, '')}`
+                  : 'Comece a conversa com o grupo'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={onClub} />
           </Pressable>
+
+          {/* ── Em pauta ── */}
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.cardHeader}>
+              <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>EM PAUTA</Text>
+              {isAdmin && !isEditingMaterial ? (
+                <Pressable
+                  onPress={() => toggleEditingMaterial(true)}
+                  hitSlop={8}
+                  accessibilityLabel="Alterar material atual"
+                  style={styles.linkBtn}
+                >
+                  <Ionicons name="pencil-outline" size={14} color={colors.accent} />
+                  <Text style={[styles.linkText, { color: colors.accent }]}>
+                    {club.current_material ? 'Alterar' : 'Definir'}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+
+            {isEditingMaterial ? (
+              <View style={styles.editBox}>
+                <TextInput
+                  placeholder="Ex: Dom Casmurro, Machado de Assis"
+                  placeholderTextColor={colors.textDisabled}
+                  value={materialInput}
+                  onChangeText={setMaterialInput}
+                  maxLength={120}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSaveMaterial}
+                  autoFocus
+                  style={[
+                    styles.materialInput,
+                    {
+                      color: colors.text,
+                      backgroundColor: colors.surfaceElevated,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                />
+                <View style={styles.editActions}>
+                  <Pressable
+                    onPress={() => toggleEditingMaterial(false)}
+                    hitSlop={8}
+                    style={styles.cancelBtn}
+                  >
+                    <Text style={[styles.linkText, { color: colors.textSecondary }]}>
+                      Cancelar
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleSaveMaterial}
+                    disabled={savingMaterial}
+                    hitSlop={8}
+                    style={[styles.saveBtn, { backgroundColor: colors.accent }]}
+                  >
+                    {savingMaterial ? (
+                      <ActivityIndicator size="small" color={colors.onAccent} />
+                    ) : (
+                      <Text style={[styles.saveText, { color: colors.onAccent }]}>Salvar</Text>
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+            ) : club.current_material ? (
+              <Text style={[styles.materialTitle, { color: colors.text }]} numberOfLines={3}>
+                {club.current_material}
+              </Text>
+            ) : (
+              <Text style={[styles.emptyLine, { color: colors.textSecondary }]}>
+                {isAdmin
+                  ? 'Defina a obra, o filme ou o tema que o grupo está debatendo.'
+                  : 'O grupo ainda não definiu o que está em pauta.'}
+              </Text>
+            )}
+          </View>
+
+          {/* ── Atalhos ── */}
+          <View style={styles.tiles}>
+            <Pressable
+              onPress={() =>
+                // As anotações moram no Perfil; abre já filtrado por este clube.
+                (navigation as any).navigate('Profile', {
+                  screen: 'NotesList',
+                  params: { clubId: club.id },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Minhas anotações do clube"
+              style={({ pressed }) => [
+                styles.tile,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="document-text-outline" size={22} color={colors.text} />
+              <Text style={[styles.tileTitle, { color: colors.text }]}>Anotações</Text>
+              <Text style={[styles.tileSub, { color: colors.textSecondary }]} numberOfLines={2}>
+                Suas notas sobre este clube
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => navigation.navigate('PollsList', { clubId: club.id })}
+              accessibilityRole="button"
+              accessibilityLabel="Votações do clube"
+              style={({ pressed }) => [
+                styles.tile,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <View style={styles.tileTop}>
+                <Ionicons name="stats-chart-outline" size={22} color={colors.text} />
+                {activePoll ? (
+                  <View style={[styles.liveDot, { backgroundColor: colors.accent }]} />
+                ) : null}
+              </View>
+              <Text style={[styles.tileTitle, { color: colors.text }]}>Votações</Text>
+              <Text style={[styles.tileSub, { color: colors.textSecondary }]} numberOfLines={2}>
+                {activePoll ? activePoll.question : 'Decidam juntos o próximo tema'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -1223,9 +852,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   centerContainer: {
     flex: 1,
     alignItems: 'center',
@@ -1258,453 +885,268 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodySemiBold,
   },
-  scroll: {
-    padding: Spacing.xl,
-    paddingBottom: Spacing['4xl'],
-    gap: Spacing.lg,
-  },
-  bannerCard: {
-    borderRadius: Radius.lg,
-    borderWidth: 1,
+  scroll: { paddingBottom: Spacing['4xl'] },
+
+  // capa e identidade
+  cover: {
+    height: 148,
     overflow: 'hidden',
+    alignItems: 'flex-end',
   },
-  bannerCover: {
-    width: '100%',
-    height: 150,
-  },
-  chatCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.lg,
-    minHeight: 96,
-    padding: Spacing.xl,
-    borderRadius: Radius.lg,
-  },
-  chatCardIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chatCardText: {
-    flex: 1,
-    gap: 2,
-  },
-  chatCardTitle: {
-    fontSize: Typography.size.xl,
+  coverInitial: {
+    position: 'absolute',
+    left: Spacing.xl,
+    bottom: -34,
+    fontSize: 190,
+    lineHeight: 210,
     fontFamily: Typography.fontFamily.display,
+    opacity: 0.16,
   },
-  chatCardSub: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.body,
-    opacity: 0.85,
-  },
-  bannerHeaderColor: {
-    height: 4,
-    width: '100%',
-  },
-  bannerContent: {
-    padding: Spacing.xl,
-    gap: Spacing.sm,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  badgeGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  settingsBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
+  gearBtn: {
+    margin: Spacing.md,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  typeBadge: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
+  identity: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.lg,
+    gap: Spacing.sm,
   },
-  typeText: {
-    fontSize: Typography.size.xs - 1,
-    fontFamily: Typography.fontFamily.bodyBold,
-    letterSpacing: 0.8,
-  },
-  adminBadge: {
+  pillRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     borderWidth: 1,
   },
-  adminText: {
+  pillText: {
     fontSize: Typography.size.xs - 1,
-    fontFamily: Typography.fontFamily.bodyMedium,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+    letterSpacing: 0.6,
   },
   clubName: {
     fontSize: Typography.size['3xl'],
+    lineHeight: Typography.size['3xl'] * Typography.lineHeight.tight,
     fontFamily: Typography.fontFamily.display,
-    lineHeight: Typography.size['3xl'] * 1.25,
-    marginTop: 2,
   },
   clubDescription: {
-    fontSize: Typography.size.sm,
+    fontSize: Typography.size.md,
+    lineHeight: Typography.size.md * Typography.lineHeight.normal,
     fontFamily: Typography.fontFamily.body,
-    lineHeight: Typography.size.sm * 1.5,
   },
-  inviteRow: {
+  metaRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    marginTop: Spacing.xs,
   },
-  inviteCodeBadge: {
+  membersBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    minHeight: 44,
+    flexShrink: 1,
+  },
+  avatarStack: { flexDirection: 'row', alignItems: 'center' },
+  stackItem: { borderRadius: 20, padding: 2 },
+  membersText: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodyMedium,
+  },
+  codeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 36,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
     borderRadius: Radius.full,
     borderWidth: 1,
   },
-  inviteCodeText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodyMedium,
-  },
-  membersCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    minHeight: 72,
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-  },
-  avatarStack: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  stackItem: {
-    padding: 2,
-    borderRadius: Radius.full,
-  },
-  stackMore: {
-    width: 42,
-    height: 42,
-    marginLeft: -12,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stackMoreText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodySemiBold,
-  },
-  membersCardText: {
-    flex: 1,
-    gap: 2,
-  },
-  membersCardTitle: {
-    fontSize: Typography.size.lg,
-    fontFamily: Typography.fontFamily.display,
-  },
-  membersCardSub: {
+  codeText: {
     fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.body,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+    letterSpacing: 1,
   },
-  membersCardChevron: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+
+  // corpo
+  body: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.xl,
+    gap: Spacing.lg,
   },
-  sectionCard: {
+  card: {
     borderRadius: Radius.lg,
     borderWidth: 1,
-    padding: Spacing.xl,
+    padding: Spacing.lg,
     gap: Spacing.md,
   },
-  sectionHeaderRow: {
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 24,
   },
-  sectionTitleWithIcon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: Typography.size.lg,
-    fontFamily: Typography.fontFamily.display,
-  },
-  smallActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  smallActionText: {
+  eyebrow: {
     fontSize: Typography.size.xs,
     fontFamily: Typography.fontFamily.bodySemiBold,
+    letterSpacing: 1,
   },
-  materialBox: {
-    padding: Spacing.lg,
+  linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  linkText: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+  },
+  emptyLine: {
+    fontSize: Typography.size.md,
+    lineHeight: Typography.size.md * Typography.lineHeight.normal,
+    fontFamily: Typography.fontFamily.body,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.md,
+    marginTop: Spacing.xs,
+  },
+
+  // encontro
+  eventRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  dateBlock: {
+    width: 58,
+    height: 64,
     borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  materialHeaderRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.sm,
+    justifyContent: 'center',
   },
-  readingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
+  dateDay: {
+    fontSize: Typography.size['2xl'],
+    lineHeight: Typography.size['2xl'] * 1.05,
+    fontFamily: Typography.fontFamily.display,
   },
-  readingPillText: {
-    fontSize: Typography.size.xs - 2,
-    fontFamily: Typography.fontFamily.bodyBold,
-    letterSpacing: 0.8,
-  },
-  readingHint: {
+  dateMonth: {
     fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.body,
-    fontStyle: 'italic',
+    fontFamily: Typography.fontFamily.bodySemiBold,
+    letterSpacing: 1,
   },
-  materialTitle: {
+  eventText: { flex: 1, gap: 2 },
+  eventTitle: {
     fontSize: Typography.size.lg,
-    fontFamily: Typography.fontFamily.displayRegular,
-    lineHeight: Typography.size.lg * 1.35,
+    lineHeight: Typography.size.lg * 1.25,
+    fontFamily: Typography.fontFamily.display,
   },
-  emptyMaterialText: {
+  eventMeta: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.body,
-    fontStyle: 'italic',
   },
-  editMaterialBox: {
-    gap: Spacing.sm,
+  segmented: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: Radius.full,
+    overflow: 'hidden',
   },
+  segment: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 44,
+  },
+  segmentText: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodySemiBold,
+  },
+
+  // chat
+  chatCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    minHeight: 76,
+  },
+  chatIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatText: { flex: 1, gap: 2 },
+  chatTitle: {
+    fontSize: Typography.size.lg,
+    fontFamily: Typography.fontFamily.display,
+  },
+  chatSub: {
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.body,
+    opacity: 0.88,
+  },
+
+  // em pauta
+  materialTitle: {
+    fontSize: Typography.size.xl,
+    lineHeight: Typography.size.xl * 1.25,
+    fontFamily: Typography.fontFamily.display,
+  },
+  editBox: { gap: Spacing.md },
   materialInput: {
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    minHeight: 48,
     fontSize: Typography.size.md,
+    fontFamily: Typography.fontFamily.body,
   },
-  materialActions: {
+  editActions: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: Spacing.sm,
+    gap: Spacing.lg,
   },
-  cancelBtn: {
-    minHeight: 44,
-    paddingVertical: 8,
-    paddingHorizontal: Spacing.md,
-    justifyContent: 'center',
-  },
-  cancelText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodyMedium,
-  },
+  cancelBtn: { minHeight: 44, justifyContent: 'center' },
   saveBtn: {
     minHeight: 44,
-    paddingVertical: 8,
+    minWidth: 96,
     paddingHorizontal: Spacing.lg,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveBtnText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodyBold,
-  },
-  eventCard: {
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  eventHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-    marginBottom: 4,
-  },
-  countdownBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-  },
-  countdownText: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bodySemiBold,
-    letterSpacing: 0.2,
-  },
-  eventTitle: {
-    fontSize: Typography.size.xl,
-    fontFamily: Typography.fontFamily.display,
-    lineHeight: Typography.size.xl * 1.3,
-    marginBottom: 4,
-  },
-  eventInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
-  eventInfoText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.body,
-  },
-  rsvpContainer: {
-    gap: Spacing.sm,
-    paddingTop: Spacing.md,
-    marginTop: Spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  rsvpLabel: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodyMedium,
-  },
-  rsvpButtons: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  rsvpBtn: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  rsvpBtnText: {
+  saveText: {
     fontSize: Typography.size.sm,
     fontFamily: Typography.fontFamily.bodySemiBold,
   },
-  emptyContainer: {
-    padding: Spacing.lg,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-  },
-  emptyText: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.body,
-    textAlign: 'center',
-  },
-  emptyActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    marginTop: Spacing.xs,
-  },
-  emptyActionText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodySemiBold,
-  },
-  viewAllEventsBtn: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingTop: Spacing.xs,
-  },
-  viewAllEventsText: {
-    fontSize: Typography.size.sm,
-    fontFamily: Typography.fontFamily.bodySemiBold,
-  },
-  shortcutsGrid: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  shortcutCard: {
+
+  // atalhos
+  tiles: { flexDirection: 'row', gap: Spacing.md },
+  tile: {
     flex: 1,
     borderRadius: Radius.lg,
     borderWidth: 1,
     padding: Spacing.lg,
-    gap: Spacing.xs,
-  },
-  shortcutHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.xs,
-  },
-  activePollDotWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: Radius.full,
+    minHeight: 112,
   },
-  activePollDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  activePollBadgeText: {
-    fontSize: 10,
-    fontFamily: Typography.fontFamily.bodyBold,
-  },
-  shortcutIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.xs,
-  },
-  shortcutTitle: {
+  tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  liveDot: { width: 9, height: 9, borderRadius: 5 },
+  tileTitle: {
     fontSize: Typography.size.md,
-    fontFamily: Typography.fontFamily.bodySemiBold,
+    fontFamily: Typography.fontFamily.display,
+    marginTop: Spacing.xs,
   },
-  shortcutDesc: {
-    fontSize: Typography.size.xs,
+  tileSub: {
+    fontSize: Typography.size.sm,
+    lineHeight: Typography.size.sm * 1.4,
     fontFamily: Typography.fontFamily.body,
-    lineHeight: Typography.size.xs * 1.4,
-  },
-  chatBtnBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-  },
-  chatBtnBadgeText: {
-    fontSize: Typography.size.xs,
-    fontFamily: Typography.fontFamily.bodySemiBold,
   },
 });

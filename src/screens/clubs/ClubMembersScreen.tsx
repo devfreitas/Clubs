@@ -22,10 +22,14 @@ import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, ClubMember } from '../../types';
 import Avatar from '../../components/ui/Avatar';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useHeaderInset } from '../../hooks/useHeaderInset';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubMembers'>;
 
 export default function ClubMembersScreen({ route, navigation }: Props) {
+  const tabInset = useTabBarInset();
+  const topInset = useHeaderInset();
   const { clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -190,7 +194,7 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
             Nenhum membro encontrado para “{query.trim()}”.
           </Text>
         }
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingTop: topInset, paddingBottom: tabInset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

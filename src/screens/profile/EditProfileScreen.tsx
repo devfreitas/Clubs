@@ -25,6 +25,7 @@ import type { ClubInterest, ProfileStackParamList } from '../../types';
 import Avatar from '../../components/ui/Avatar';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
+import { useTabBarInset } from '../../hooks/useTabBarInset';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'EditProfile'>;
 
@@ -48,6 +49,7 @@ interface ImageDraft {
 }
 
 export default function EditProfileScreen({ navigation }: Props) {
+  const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { user, setUser } = useAuthStore();
@@ -193,7 +195,7 @@ export default function EditProfileScreen({ navigation }: Props) {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabInset }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
