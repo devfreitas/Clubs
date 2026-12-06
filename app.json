@@ -23,7 +23,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.dev.cenaculum",
+      "package": "com.company.cenaculum",
       "intentFilters": [
         {
           "action": "VIEW",
