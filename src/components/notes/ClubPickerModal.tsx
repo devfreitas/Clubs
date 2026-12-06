@@ -3,6 +3,7 @@ import { Modal, View, Text, Pressable, StyleSheet, ScrollView } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
+import { useT } from '../../i18n';
 
 export interface ClubOption {
   id: string;
@@ -21,6 +22,7 @@ interface Props {
 /** Folha para escolher a qual clube a anotação fica vinculada. */
 export default function ClubPickerModal({ visible, clubs, selectedId, onSelect, onClose }: Props) {
   const { colors } = useTheme();
+  const t = useT();
 
   const row = (id: string | null, label: string, color: string | null) => {
     const active = selectedId === id;
@@ -57,12 +59,12 @@ export default function ClubPickerModal({ visible, clubs, selectedId, onSelect, 
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-          <Text style={[styles.title, { color: colors.text }]}>Vincular a um clube</Text>
+          <Text style={[styles.title, { color: colors.text }]}>{t('c.clubPicker.title')}</Text>
           <Text style={[styles.sub, { color: colors.textSecondary }]}>
-            A anotação continua sendo só sua; o vínculo ajuda a encontrá-la depois.
+            {t('c.clubPicker.sub')}
           </Text>
           <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: Spacing.sm }}>
-            {row(null, 'Sem clube', null)}
+            {row(null, t('c.clubPicker.none'), null)}
             {clubs.map((c) => row(c.id, c.name, c.color ?? colors.accent))}
           </ScrollView>
         </View>

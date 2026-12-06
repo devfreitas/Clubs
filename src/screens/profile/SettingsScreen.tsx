@@ -18,9 +18,9 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type ThemeColors = ReturnType<typeof useTheme>['colors'];
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: IconName }[] = [
-  { value: 'system', label: 'Sistema', icon: 'phone-portrait-outline' },
-  { value: 'light', label: 'Claro', icon: 'sunny-outline' },
-  { value: 'dark', label: 'Escuro', icon: 'moon-outline' },
+  { value: 'system', label: 'a.settings.themeSystem', icon: 'phone-portrait-outline' },
+  { value: 'light', label: 'a.settings.themeLight', icon: 'sunny-outline' },
+  { value: 'dark', label: 'a.settings.themeDark', icon: 'moon-outline' },
 ];
 
 const APP_VERSION = appConfig.expo.version ?? '1.0.0';
@@ -101,9 +101,9 @@ export default function SettingsScreen({ navigation }: Props) {
   const langPref = useLangStore((st) => st.pref);
   const setLangPref = useLangStore((st) => st.setPref);
   function handleSignOut() {
-    Alert.alert('Sair da conta', 'Tem certeza que deseja sair do aplicativo?', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => void signOut() },
+    Alert.alert(t('a.settings.signOut'), t('a.settings.signOutBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('a.settings.signOutShort'), style: 'destructive', onPress: () => void signOut() },
     ]);
   }
 
@@ -114,18 +114,18 @@ export default function SettingsScreen({ navigation }: Props) {
       showsVerticalScrollIndicator={false}
     >
       {/* ── Aparência ── */}
-      <Section title="APARÊNCIA" colors={colors}>
+      <Section title={t('a.settings.appearance')} colors={colors}>
         <View style={styles.themeBlock}>
           <View style={styles.themeHead}>
             <Ionicons name={isDark ? 'moon-outline' : 'sunny-outline'} size={20} color={colors.accent} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.rowLabel, { color: colors.text }]}>Tema</Text>
+              <Text style={[styles.rowLabel, { color: colors.text }]}>{t('a.settings.theme')}</Text>
               <Text style={[styles.rowSub, { color: colors.textSecondary }]}>
                 {preference === 'system'
-                  ? `Automático (${isDark ? 'escuro' : 'claro'} agora)`
+                  ? t('a.settings.autoNow', { mode: isDark ? t('a.settings.dark') : t('a.settings.light') })
                   : preference === 'dark'
-                  ? 'Sempre escuro'
-                  : 'Sempre claro'}
+                  ? t('a.settings.alwaysDark')
+                  : t('a.settings.alwaysLight')}
               </Text>
             </View>
           </View>
@@ -141,7 +141,7 @@ export default function SettingsScreen({ navigation }: Props) {
                   onPress={() => setPreference(opt.value)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`Tema ${opt.label}`}
+                  accessibilityLabel={`${t('a.settings.theme')} ${t(opt.label)}`}
                   style={[styles.segOption, selected && { backgroundColor: colors.accent }]}
                 >
                   <Ionicons name={opt.icon} size={16} color={selected ? colors.onAccent : colors.textSecondary} />
@@ -151,7 +151,7 @@ export default function SettingsScreen({ navigation }: Props) {
                       { color: selected ? colors.onAccent : colors.textSecondary },
                     ]}
                   >
-                    {opt.label}
+                    {t(opt.label)}
                   </Text>
                 </Pressable>
               );
@@ -196,27 +196,26 @@ export default function SettingsScreen({ navigation }: Props) {
       </Section>
 
       {/* ── Conta ── */}
-      <Section title="CONTA" colors={colors}>
-        <Row icon="create-outline" label="Editar perfil" onPress={() => navigation.navigate('EditProfile')} colors={colors} />
-        <Row icon="mail-outline" label="E-mail" value={user?.email ?? '—'} chevron={false} colors={colors} />
-        <Row icon="log-out-outline" label="Sair da conta" onPress={handleSignOut} danger last chevron={false} colors={colors} />
+      <Section title={t('a.settings.account')} colors={colors}>
+        <Row icon="create-outline" label={t('a.settings.editProfile')} onPress={() => navigation.navigate('EditProfile')} colors={colors} />
+        <Row icon="mail-outline" label={t('a.settings.email')} value={user?.email ?? '—'} chevron={false} colors={colors} />
+        <Row icon="log-out-outline" label={t('a.settings.signOut')} onPress={handleSignOut} danger last chevron={false} colors={colors} />
       </Section>
 
       {/* ── Sobre ── */}
-      <Section title="SOBRE O APP" colors={colors}>
+      <Section title={t('a.settings.about')} colors={colors}>
         <View style={styles.about}>
           <Text style={[styles.wordmark, { color: colors.text }]}>Cenaculum</Text>
           <Text style={[styles.tagline, { color: colors.textSecondary }]}>
-            Um espaço discreto para clubes de leitura, cinema e jogos: encontros, votações,
-            anotações e conversas do seu grupo.
+            {t('a.settings.tagline')}
           </Text>
         </View>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <Row icon="information-circle-outline" label="Versão" value={APP_VERSION} chevron={false} last colors={colors} />
+        <Row icon="information-circle-outline" label={t('a.settings.version')} value={APP_VERSION} chevron={false} last colors={colors} />
       </Section>
 
       <Text style={[styles.footer, { color: colors.textDisabled }]}>
-        Cenaculum · feito com cuidado para quem gosta de se reunir
+        {t('a.settings.footer')}
       </Text>
     </ScrollView>
   );

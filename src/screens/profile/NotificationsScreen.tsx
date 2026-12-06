@@ -6,14 +6,14 @@ import {
   ScrollView,
   RefreshControl,
   Pressable,
-  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO, isToday, isTomorrow } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 
+import { t, useLang, dateLocale } from '../../i18n';
+import LoadingMark from '../../components/ui/LoadingMark';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useClubsStore } from '../../store/clubsStore';
@@ -38,6 +38,7 @@ interface NoticeItem {
 
 export default function NotificationsScreen() {
   const tabInset = useTabBarInset();
+  useLang();
   const { colors } = useTheme();
   const { user } = useAuthStore();
   const { clubs } = useClubsStore();
@@ -113,8 +114,8 @@ export default function NotificationsScreen() {
         const soon = isToday(parsed) || isTomorrow(parsed);
 
         if (soon) {
-          const dayLabel = isToday(parsed) ? 'Hoje' : 'Amanhã';
-          const timeLabel = format(parsed, 'HH:mm', { locale: ptBR });
+          const dayLabel = isToday(parsed) ? t('a.notif.today') : t('a.notif.tomorrow');
+          const timeLabel = format(parsed, 'HH:mm', { locale: dateLocale() });
           items.push({
             id: `soon-${ev.id}`,
             kind: 'event_soon',
@@ -122,7 +123,7 @@ export default function NotificationsScreen() {
             clubName: clubInfo.name,
             clubColor: clubInfo.color,
             title: ev.title,
-            subtitle: `${dayLabel} às ${timeLabel}${ev.location ? ` · ${ev.location}` : ''}`,
+            subtitle: `${t('a.notif.dayAt', { day: dayLabel, time: timeLabel })}${ev.location ? ` · ${ev.location}` : ''}`,
             badge: dayLabel.toUpperCase(),
             targetId: ev.id,
             sortDate: eventMs,
@@ -135,8 +136,8 @@ export default function NotificationsScreen() {
             clubName: clubInfo.name,
             clubColor: clubInfo.color,
             title: ev.title,
-            subtitle: format(parsed, "EEEE, d 'de' MMM 'às' HH:mm", { locale: ptBR }),
-            badge: 'CONFIRMAR PRESENÇA',
+            subtitle: format(parsed, t('a.fmt.weekdayShortTime'), { locale: dateLocale() }),
+            badge: t('a.notif.badgeRsvp'),
             targetId: ev.id,
             sortDate: eventMs,
           });
@@ -159,9 +160,9 @@ export default function NotificationsScreen() {
           clubColor: clubInfo.color,
           title: poll.question,
           subtitle: poll.closes_at
-            ? `Encerra em ${format(parseISO(poll.closes_at), "d 'de' MMM", { locale: ptBR })}`
-            : 'Votação aberta aguardando seu voto',
-          badge: 'VOTAÇÃO ABERTA',
+            ? t('c.poll.closesOn', { date: format(parseISO(poll.closes_at), t('c.fmt.dayMonth'), { locale: dateLocale() }) })
+            : t('a.notif.pollWaiting'),
+          badge: t('a.notif.badgePoll'),
           targetId: poll.id,
           sortDate: new Date(poll.created_at).getTime(),
         });
@@ -237,11 +238,11 @@ export default function NotificationsScreen() {
           />
         }
       >
-        <ScreenHeader eyebrow="Seus clubes" title="Avisos" />
+        <ScreenHeader eyebrow={t('a.notif.eyebrow')} title={t('nav.notices')} />
 
         {loading ? (
           <View style={styles.loadingWrap}>
-            <ActivityIndicator size="large" color={colors.accent} />
+            <LoadingMark size={72} />
           </View>
         ) : notices.length === 0 ? (
           <View
@@ -264,12 +265,11 @@ export default function NotificationsScreen() {
             </View>
 
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              Tudo em dia!
+              {t('a.notif.allCaught')}
             </Text>
 
             <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-              Quando houver encontros próximos, confirmações de presença ou
-              votações abertas nos seus clubes, eles aparecerão aqui.
+              {t('a.notif.allCaughtBody')}
             </Text>
           </View>
         ) : (

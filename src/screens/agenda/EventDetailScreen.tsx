@@ -5,15 +5,14 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  ActivityIndicator,
   Pressable,
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import LoadingMark from '../../components/ui/LoadingMark';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useClubFeatures } from '../../hooks/useClubFeatures';
@@ -29,7 +28,7 @@ import type {
 } from '../../types';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
 import { useHeaderInset } from '../../hooks/useHeaderInset';
-import { useT } from '../../i18n';
+import { useT, dateLocale } from '../../i18n';
 
 interface MemberRsvp {
   status: RsvpStatus;
@@ -160,25 +159,25 @@ export default function EventDetailScreen({ route, navigation }: Props) {
       if (error) throw error;
       loadEvent();
     } catch {
-      Alert.alert('Erro', 'Não foi possível salvar sua resposta.');
+      Alert.alert(t('common.error'), t('c.ed.rsvpFail'));
     }
   }
 
   async function handleDeleteEvent() {
     Alert.alert(
-      'Cancelar Encontro',
-      'Tem certeza que deseja cancelar este encontro? Todos os membros serão desmarcados.',
+      t('c.ed.cancelTitle'),
+      t('c.ed.cancelBody'),
       [
-        { text: 'Não', style: 'cancel' },
+        { text: t('c.poll.no'), style: 'cancel' },
         {
-          text: 'Sim, cancelar',
+          text: t('c.ed.cancelYes'),
           style: 'destructive',
           onPress: async () => {
             try {
               await supabase.from('events').delete().eq('id', eventId);
               navigation.goBack();
             } catch {
-              Alert.alert('Erro', 'Não foi possível cancelar o encontro.');
+              Alert.alert(t('common.error'), t('c.ed.cancelFail'));
             }
           },
         },
@@ -194,7 +193,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
           { backgroundColor: colors.background },
         ]}
       >
-        <ActivityIndicator size="large" color={colors.accent} />
+        <LoadingMark size={72} />
       </View>
     );
   }
@@ -208,7 +207,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
         ]}
       >
         <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          Encontro não encontrado.
+          {t('c.ed.notFound')}
         </Text>
       </View>
     );
@@ -270,14 +269,10 @@ export default function EventDetailScreen({ route, navigation }: Props) {
               <Text
                 style={[styles.detailLabel, { color: colors.textSecondary }]}
               >
-                Data e horário
+                {t('c.ed.dateTime')}
               </Text>
               <Text style={[styles.detailValue, { color: colors.text }]}>
-                {format(
-                  parseISO(event.date),
-                  "EEEE, d 'de' MMMM 'de' yyyy 'às' HH:mm",
-                  { locale: ptBR }
-                )}
+                {format(parseISO(event.date), t('c.fmt.weekdayFullTime'), { locale: dateLocale() })}
               </Text>
             </View>
           </View>
@@ -304,7 +299,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                     { color: colors.textSecondary },
                   ]}
                 >
-                  Local do encontro
+                  {t('c.ed.place')}
                 </Text>
                 <Text style={[styles.detailValue, { color: colors.text }]}>
                   {event.location}
@@ -317,7 +312,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
           <Pressable
             onPress={() => addEventToDeviceCalendar(event, clubName)}
             accessibilityRole="button"
-            accessibilityLabel="Adicionar encontro ao calendário do celular"
+            accessibilityLabel={t('c.ed.addCalA11y')}
             style={({ pressed }) => [
               styles.calendarBtn,
               { backgroundColor: clubColor, opacity: pressed ? 0.9 : 1 },
@@ -325,7 +320,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
           >
             <Ionicons name="calendar-outline" size={20} color={readableOn(clubColor)} />
             <Text style={[styles.calendarBtnText, { color: readableOn(clubColor) }]}>
-              Adicionar ao calendário
+              {t('c.ed.addCal')}
             </Text>
           </Pressable>
 
@@ -397,7 +392,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
             ]}
           >
             <Text style={[styles.rsvpTitle, { color: colors.text }]}>
-              Você vai comparecer?
+              {t('c.ed.areYouGoing')}
             </Text>
 
             <View style={styles.rsvpBtnRow}>
@@ -427,7 +422,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                     { color: myRsvp === 'going' ? '#FFF' : colors.text },
                   ]}
                 >
-                  Vou
+                  {t('c.ed.going')}
                 </Text>
               </Pressable>
 
@@ -459,7 +454,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                     },
                   ]}
                 >
-                  Talvez
+                  {t('c.ed.maybe')}
                 </Text>
               </Pressable>
 
@@ -489,7 +484,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                     { color: myRsvp === 'not_going' ? '#FFF' : colors.text },
                   ]}
                 >
-                  Não vou
+                  {t('c.ed.notGoing')}
                 </Text>
               </Pressable>
             </View>
@@ -504,7 +499,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
           ]}
         >
           <Text style={[styles.sectionHeading, { color: colors.text }]}>
-            Confirmados ({goingMembers.length})
+            {t('c.ed.confirmed', { n: goingMembers.length })}
           </Text>
 
           {goingMembers.length > 0 ? (
@@ -524,7 +519,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                   ]}
                   hitSlop={6}
                   accessibilityRole="button"
-                  accessibilityLabel={`Ver perfil de ${m.user.full_name || 'Membro'}`}
+                  accessibilityLabel={t('c.ed.viewProfile', { name: m.user.full_name || t('b.role.member') })}
                 >
                   <Ionicons
                     name="checkmark-circle"
@@ -551,7 +546,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                 { color: colors.textSecondary },
               ]}
             >
-              Nenhum membro confirmou presença ainda. Seja o primeiro!
+              {t('c.ed.noneYet')}
             </Text>
           )}
 
@@ -563,7 +558,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                   { color: colors.textSecondary },
                 ]}
               >
-                Talvez ({maybeMembers.length})
+                {t('c.ed.maybeN', { n: maybeMembers.length })}
               </Text>
               <View style={styles.membersList}>
                 {maybeMembers.map((m) => (
@@ -581,7 +576,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
                     ]}
                     hitSlop={6}
                     accessibilityRole="button"
-                    accessibilityLabel={`Ver perfil de ${m.user.full_name || 'Membro'}`}
+                    accessibilityLabel={t('c.ed.viewProfile', { name: m.user.full_name || t('b.role.member') })}
                   >
                     <Ionicons
                       name="help-circle"
@@ -622,7 +617,7 @@ export default function EventDetailScreen({ route, navigation }: Props) {
           >
             <Ionicons name="trash-outline" size={16} color={colors.error} />
             <Text style={[styles.deleteBtnText, { color: colors.error }]}>
-              Cancelar este encontro
+              {t('c.ed.cancelEvent')}
             </Text>
           </Pressable>
         )}

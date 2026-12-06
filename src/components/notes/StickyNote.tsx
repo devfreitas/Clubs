@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Typography, Radius } from '../../constants/theme';
 import { readableOn } from '../../lib/colorUtils';
 import type { Sticky } from '../../types';
+import { t } from '../../i18n';
 
 export const STICKY_COLORS = ['#F6D85F', '#F2A66B', '#A9D18E', '#8FC3E8', '#EFA3B8'];
 
@@ -56,7 +57,7 @@ export default function StickyNote({ sticky, size = 104, onPress, mini, tilt }: 
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Post-it: ${sticky.text}`}
+      accessibilityLabel={t('c.sticky.a11y', { text: sticky.text })}
       style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
     >
       {body}

@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../../lib/supabase';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useT } from '../../i18n';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useClubsStore } from '../../store/clubsStore';
@@ -31,6 +32,7 @@ const INTEREST_ICON: Record<
 };
 
 export default function ProfileScreen() {
+  const t = useT();
   const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const navigation =
@@ -71,7 +73,7 @@ export default function ProfileScreen() {
             for (const q of noteQuotes(n.content)) {
               collected.push({
                 noteId: n.id,
-                noteTitle: n.title || 'Sem título',
+                noteTitle: n.title && n.title !== 'Sem título' ? n.title : t('c.card.untitledCap'),
                 quote: q,
                 clubColor: n.club?.color ?? null,
               });
@@ -89,13 +91,13 @@ export default function ProfileScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: tabInset }]}>
         <ScreenHeader
-          eyebrow="Sua conta"
-          title="Perfil"
+          eyebrow={t('a.profile.eyebrow')}
+          title={t('nav.profile')}
           right={
             <Pressable
               onPress={() => navigation.navigate('Settings')}
               accessibilityRole="button"
-              accessibilityLabel="Abrir configurações"
+              accessibilityLabel={t('a.profile.openSettings')}
               hitSlop={8}
               style={({ pressed }) => [
                 styles.gearBtn,
@@ -141,7 +143,7 @@ export default function ProfileScreen() {
               <Pressable
                 onPress={goEdit}
                 accessibilityRole="button"
-                accessibilityLabel="Editar perfil"
+                accessibilityLabel={t('a.settings.editProfile')}
                 hitSlop={6}
                 style={({ pressed }) => [
                   styles.editBtn,
@@ -188,7 +190,7 @@ export default function ProfileScreen() {
                 {clubs.length}
               </Text>
               <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                {clubs.length === 1 ? 'Clube ativo' : 'Clubes ativos'}
+                {clubs.length === 1 ? t('a.profile.activeClub') : t('a.profile.activeClubs')}
               </Text>
             </View>
           </View>
@@ -198,7 +200,7 @@ export default function ProfileScreen() {
         <Pressable
           onPress={() => navigation.navigate('NotesList')}
           accessibilityRole="button"
-          accessibilityLabel="Abrir minhas anotações"
+          accessibilityLabel={t('a.profile.openNotes')}
           style={({ pressed }) => [
             styles.notesCard,
             {
@@ -212,13 +214,13 @@ export default function ProfileScreen() {
             <Ionicons name="reader-outline" size={26} color="#2B2620" />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[styles.notesTitle, { color: colors.text }]}>Minhas anotações</Text>
+            <Text style={[styles.notesTitle, { color: colors.text }]}>{t('a.profile.myNotes')}</Text>
             <Text style={[styles.notesSub, { color: colors.textSecondary }]}>
               {notesCount === null
-                ? 'Seu caderno pessoal'
+                ? t('a.profile.notebook')
                 : notesCount === 0
-                ? 'Comece seu caderno pessoal'
-                : `${notesCount} ${notesCount === 1 ? 'anotação' : 'anotações'} · com post-its`}
+                ? t('a.profile.startNotebook')
+                : t(notesCount === 1 ? 'a.profile.noteCount.one' : 'a.profile.noteCount.other', { n: notesCount })}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
@@ -236,7 +238,7 @@ export default function ProfileScreen() {
               <View style={styles.sectionTitleWithIcon}>
                 <Ionicons name="bookmark-outline" size={18} color={colors.accent} />
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Citações guardadas
+                  {t('a.profile.quotes')}
                 </Text>
               </View>
             </View>
@@ -284,7 +286,7 @@ export default function ProfileScreen() {
             <View style={styles.sectionTitleWithIcon}>
               <Ionicons name="sparkles-outline" size={18} color={colors.accent} />
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Sobre mim
+                {t('a.profile.aboutMe')}
               </Text>
             </View>
           </View>
@@ -296,9 +298,9 @@ export default function ProfileScreen() {
           ) : (
             <Pressable onPress={goEdit} hitSlop={6} accessibilityRole="button">
               <Text style={[styles.emptyBioText, { color: colors.textSecondary }]}>
-                Você ainda não escreveu uma biografia.{' '}
+                {t('a.profile.noBio')}{' '}
                 <Text style={{ color: colors.accent, fontStyle: 'normal' }}>
-                  Adicionar agora
+                  {t('a.profile.addNow')}
                 </Text>
               </Text>
             </Pressable>
@@ -323,7 +325,7 @@ export default function ProfileScreen() {
                     color={colors.accent}
                   />
                   <Text style={[styles.interestChipText, { color: colors.text }]}>
-                    {interest}
+                    {t(`a.interest.${interest}`)}
                   </Text>
                 </View>
               ))}

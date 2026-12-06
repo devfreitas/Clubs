@@ -2,10 +2,10 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import { noteExcerpt } from '../../lib/noteText';
+import { useT, dateLocale } from '../../i18n';
 import StickyNote from './StickyNote';
 import type { Note } from '../../types';
 
@@ -27,6 +27,7 @@ interface Props {
  */
 export default function NotePaperCard({ note, onPress, onMore }: Props) {
   const { colors } = useTheme();
+  const t = useT();
   const stickies = (note.stickies ?? []).slice(0, 3);
   const excerpt = noteExcerpt(note.content, 140);
   const clubColor = note.club?.color ?? colors.accent;
@@ -46,7 +47,7 @@ export default function NotePaperCard({ note, onPress, onMore }: Props) {
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`Anotação ${note.title || 'sem título'}`}
+        accessibilityLabel={t('c.card.a11y', { title: note.title || t('c.card.untitled') })}
         style={({ pressed }) => [
           styles.card,
           {
@@ -61,7 +62,7 @@ export default function NotePaperCard({ note, onPress, onMore }: Props) {
             numberOfLines={1}
             style={[styles.title, { color: colors.text }]}
           >
-            {note.title || 'Sem título'}
+            {(note.title && note.title !== 'Sem título' ? note.title : t('c.card.untitledCap'))}
           </Text>
           {note.pinned ? (
             <Ionicons name="pin" size={14} color={colors.accent} />
@@ -76,7 +77,7 @@ export default function NotePaperCard({ note, onPress, onMore }: Props) {
             { color: excerpt ? colors.textSecondary : colors.textDisabled },
           ]}
         >
-          {excerpt || 'Em branco'}
+          {excerpt || t('c.card.blank')}
         </Text>
 
         <View style={styles.footer}>
@@ -94,7 +95,7 @@ export default function NotePaperCard({ note, onPress, onMore }: Props) {
             <View />
           )}
           <Text style={[styles.date, { color: colors.textDisabled }]}>
-            {format(parseISO(note.updated_at), "d 'de' MMM", { locale: ptBR })}
+            {format(parseISO(note.updated_at), t('c.fmt.dayMonth'), { locale: dateLocale() })}
           </Text>
         </View>
       </Pressable>
@@ -104,7 +105,7 @@ export default function NotePaperCard({ note, onPress, onMore }: Props) {
         onPress={onMore}
         hitSlop={6}
         accessibilityRole="button"
-        accessibilityLabel="Opções da anotação"
+        accessibilityLabel={t('c.card.options')}
         style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}
       >
         <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />

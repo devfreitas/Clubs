@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  ActivityIndicator,
   Pressable,
   Alert,
   Animated,
@@ -13,10 +12,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO, isPast } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import LoadingMark from '../../components/ui/LoadingMark';
 import { useTheme } from '../../hooks/useTheme';
+import { useT, dateLocale } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
@@ -73,6 +73,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
   const topInset = useHeaderInset();
   const { pollId, clubId } = route.params;
   const { colors } = useTheme();
+  const t = useT();
   const { user } = useAuthStore();
 
   const [poll, setPoll] = useState<Poll | null>(null);
@@ -191,7 +192,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
       setMyVotedOptionId(selectedOptionId);
       loadPollData();
     } catch (err: any) {
-      Alert.alert('Erro', err.message || 'Não foi possível registrar seu voto.');
+      Alert.alert(t('common.error'), err.message || t('c.poll.voteFail'));
     } finally {
       setSubmittingVote(false);
     }
@@ -199,12 +200,12 @@ export default function PollDetailScreen({ route, navigation }: Props) {
 
   async function handleClosePoll() {
     Alert.alert(
-      'Encerrar Votação',
-      'Tem certeza que deseja encerrar esta votação agora? Novos votos não serão permitidos.',
+      t('c.poll.closeTitle'),
+      t('c.poll.closeBody'),
       [
-        { text: 'Não', style: 'cancel' },
+        { text: t('c.poll.no'), style: 'cancel' },
         {
-          text: 'Sim, encerrar',
+          text: t('c.poll.yesClose'),
           onPress: async () => {
             try {
               await supabase
@@ -213,7 +214,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
                 .eq('id', pollId);
               loadPollData();
             } catch {
-              Alert.alert('Erro', 'Não foi possível encerrar a votação.');
+              Alert.alert(t('common.error'), t('c.poll.closeFail'));
             }
           },
         },
@@ -229,7 +230,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
           { backgroundColor: colors.background },
         ]}
       >
-        <ActivityIndicator size="large" color={colors.accent} />
+        <LoadingMark size={72} />
       </View>
     );
   }
@@ -243,7 +244,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
         ]}
       >
         <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          Votação não encontrada.
+          {t('c.poll.notFound')}
         </Text>
       </View>
     );
@@ -292,12 +293,12 @@ export default function PollDetailScreen({ route, navigation }: Props) {
                   { color: isClosed ? colors.textDisabled : colors.success },
                 ]}
               >
-                {isClosed ? 'ENCERRADA' : 'VOTAÇÃO ATIVA'}
+                {isClosed ? t('c.poll.statusClosed') : t('c.poll.statusActive')}
               </Text>
             </View>
 
             <Text style={[styles.votesCount, { color: colors.textSecondary }]}>
-              {totalVotes} {totalVotes === 1 ? 'voto' : 'votos'}
+              {t(totalVotes === 1 ? 'c.poll.vote.one' : 'c.poll.vote.other', { n: totalVotes })}
             </Text>
           </View>
 
@@ -316,16 +317,12 @@ export default function PollDetailScreen({ route, navigation }: Props) {
                 style={[styles.deadlineText, { color: colors.textSecondary }]}
               >
                 {isClosed
-                  ? `Encerrada em ${format(
-                      parseISO(poll.closes_at),
-                      "d 'de' MMMM",
-                      { locale: ptBR }
-                    )}`
-                  : `Encerra em ${format(
-                      parseISO(poll.closes_at),
-                      "d 'de' MMMM 'às' HH:mm",
-                      { locale: ptBR }
-                    )}`}
+                  ? t('c.poll.closedOn', {
+                      date: format(parseISO(poll.closes_at), t('c.fmt.dayMonthLong'), { locale: dateLocale() }),
+                    })
+                  : t('c.poll.closesOn', {
+                      date: format(parseISO(poll.closes_at), t('c.fmt.dayMonthLongTime'), { locale: dateLocale() }),
+                    })}
               </Text>
             </View>
           )}
@@ -378,7 +375,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
                               { backgroundColor: colors.accent },
                             ]}
                           >
-                            <Text style={[styles.myVoteText, { color: colors.onAccent }]}>Seu voto</Text>
+                            <Text style={[styles.myVoteText, { color: colors.onAccent }]}>{t('c.poll.myVote')}</Text>
                           </View>
                         )}
                       </View>
@@ -457,7 +454,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
           {/* Botão de Enviar Voto */}
           {!showResults && !isClosed && (
             <Button
-              label="Confirmar Voto"
+              label={t('c.poll.confirmVote')}
               onPress={handleCastVote}
               loading={submittingVote}
               disabled={!selectedOptionId}
@@ -469,7 +466,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
             <Text
               style={[styles.votedNote, { color: colors.textSecondary }]}
             >
-              Seu voto foi registrado com sucesso.
+              {t('c.poll.voted')}
             </Text>
           )}
         </View>
@@ -497,7 +494,7 @@ export default function PollDetailScreen({ route, navigation }: Props) {
                 { color: colors.textSecondary },
               ]}
             >
-              Encerrar votação agora
+              {t('c.poll.closeNow')}
             </Text>
           </Pressable>
         )}

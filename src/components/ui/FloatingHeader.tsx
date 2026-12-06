@@ -4,9 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
+import { useT } from '../../i18n';
 
 /** Botão de voltar redondo e opaco: legível sobre qualquer conteúdo que passe por trás. */
 export function FloatingBackButton() {
+  const t = useT();
   const navigation = useNavigation();
   const { colors } = useTheme();
   if (!navigation.canGoBack()) return null;
@@ -15,7 +17,7 @@ export function FloatingBackButton() {
       onPress={() => navigation.goBack()}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel="Voltar"
+      accessibilityLabel={t('a.common.back')}
       style={({ pressed }) => [
         styles.back,
         Shadow.sm,

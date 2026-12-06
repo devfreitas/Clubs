@@ -6,6 +6,7 @@ import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubWithMeta } from '../../types';
 import { useClubUnread } from '../../store/unreadStore';
 import { useT } from '../../i18n';
+import { clubTypeLabel, roleLabel, plural } from '../../lib/clubLabels';
 
 interface ClubCardProps {
   club: ClubWithMeta;
@@ -39,8 +40,8 @@ export default function ClubCard({ club, onPress }: ClubCardProps) {
       accessibilityRole="button"
       accessibilityLabel={
         unread > 0
-          ? `Abrir clube ${club.name}, ${t('chat.unreadA11y', { n: unread })}`
-          : `Abrir clube ${club.name}`
+          ? `${t('b.card.open', { name: club.name })}, ${t('chat.unreadA11y', { n: unread })}`
+          : t('b.card.open', { name: club.name })
       }
       style={({ pressed }) => [
         styles.card,
@@ -79,7 +80,7 @@ export default function ClubCard({ club, onPress }: ClubCardProps) {
             ]}
           >
             <Text style={[styles.badgeText, { color: accentColor }]}>
-              {club.type.toUpperCase()}
+              {clubTypeLabel(club.type).toUpperCase()}
             </Text>
           </View>
 
@@ -102,7 +103,7 @@ export default function ClubCard({ club, onPress }: ClubCardProps) {
             >
               <Ionicons name="shield-outline" size={11} color={colors.accent} />
               <Text style={[styles.badgeText, { color: colors.text }]}>
-                Organizador
+                {roleLabel('admin')}
               </Text>
             </View>
           )}
@@ -134,12 +135,12 @@ export default function ClubCard({ club, onPress }: ClubCardProps) {
           <View style={styles.memberInfo}>
             <Ionicons name="people-outline" size={15} color={colors.textSecondary} />
             <Text style={[styles.memberCount, { color: colors.textSecondary }]}>
-              {club.member_count} {club.member_count === 1 ? 'membro' : 'membros'}
+              {plural('b.members', club.member_count)}
             </Text>
           </View>
 
           <View style={styles.chevronRow}>
-            <Text style={[styles.enterText, { color: colors.accent }]}>Acessar</Text>
+            <Text style={[styles.enterText, { color: colors.accent }]}>{t('b.card.enter')}</Text>
             <Ionicons name="arrow-forward" size={14} color={colors.accent} />
           </View>
         </View>

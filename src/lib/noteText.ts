@@ -1,4 +1,5 @@
 import type { Sticky } from '../types';
+import { t } from '../i18n';
 
 /** Extrai o texto simples de um documento Tiptap (JSON em string) para prévias. */
 export function noteExcerpt(content: string | null | undefined, max = 220): string {
@@ -164,10 +165,10 @@ export function noteToPlainText(opts: {
 
   if (title.trim()) {
     lines.push(title.trim());
-    if (clubName) lines.push(`Clube: ${clubName}`);
+    if (clubName) lines.push(t('c.note.clubLine', { name: clubName }));
     lines.push('');
   } else if (clubName) {
-    lines.push(`Clube: ${clubName}`);
+    lines.push(t('c.note.clubLine', { name: clubName }));
     lines.push('');
   }
 
@@ -180,7 +181,7 @@ export function noteToPlainText(opts: {
 
   if (stickies && stickies.length > 0) {
     lines.push('');
-    lines.push('--- Post-its ---');
+    lines.push(t('c.note.stickiesHeader'));
     stickies.forEach((s) => lines.push(`• ${s.text}`));
   }
 
@@ -195,71 +196,65 @@ export interface NoteTemplate {
   content: Record<string, unknown>;
 }
 
-/** Modelos estruturados para iniciar anotações de clube rapidamente. */
-export const NOTE_TEMPLATES: NoteTemplate[] = [
-  {
-    id: 'review',
-    label: 'Resenha',
-    icon: 'book-outline',
-    defaultTitle: 'Resenha & Impressões',
-    content: {
-      type: 'doc',
-      content: [
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Primeiras impressões' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: '' }] },
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Citação marcante' }] },
-        {
-          type: 'blockquote',
-          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Escreva aqui um trecho que chamou atenção...' }] }],
-        },
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Perguntas para o debate' }] },
-        {
-          type: 'bulletList',
-          content: [
-            { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'O que funcionou melhor na obra?' }] }] },
-            { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Qual cena ou capítulo gerou mais dúvida?' }] }] },
-          ],
-        },
-      ],
+/** Modelos estruturados para iniciar anotações de clube rapidamente (no idioma atual). */
+export function getNoteTemplates(): NoteTemplate[] {
+  const h2 = (text: string) => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] });
+  const para = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+  const li = (text: string) => ({ type: 'listItem', content: [para(text)] });
+  const task = (text: string) => ({ type: 'taskItem', attrs: { checked: false }, content: [para(text)] });
+  return [
+    {
+      id: 'review',
+      label: t('c.note.tpl.review'),
+      icon: 'book-outline',
+      defaultTitle: t('c.note.tpl.review.title'),
+      content: {
+        type: 'doc',
+        content: [
+          h2(t('c.note.tpl.review.h1')),
+          para(''),
+          h2(t('c.note.tpl.review.h2')),
+          { type: 'blockquote', content: [para(t('c.note.tpl.review.quote'))] },
+          h2(t('c.note.tpl.review.h3')),
+          { type: 'bulletList', content: [li(t('c.note.tpl.review.q1')), li(t('c.note.tpl.review.q2'))] },
+        ],
+      },
     },
-  },
-  {
-    id: 'agenda',
-    label: 'Pauta',
-    icon: 'checkbox-outline',
-    defaultTitle: 'Pauta do Encontro',
-    content: {
-      type: 'doc',
-      content: [
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Tópicos da conversa' }] },
-        {
-          type: 'taskList',
-          content: [
-            { type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Abertura e impressões gerais' }] }] },
-            { type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Debate dos pontos principais' }] }] },
-            { type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Definir próxima obra e data' }] }] },
-          ],
-        },
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Decisões & Próximos passos' }] },
-        { type: 'paragraph', content: [{ type: 'text', text: '' }] },
-      ],
+    {
+      id: 'agenda',
+      label: t('c.note.tpl.agenda'),
+      icon: 'checkbox-outline',
+      defaultTitle: t('c.note.tpl.agenda.title'),
+      content: {
+        type: 'doc',
+        content: [
+          h2(t('c.note.tpl.agenda.h1')),
+          {
+            type: 'taskList',
+            content: [
+              task(t('c.note.tpl.agenda.t1')),
+              task(t('c.note.tpl.agenda.t2')),
+              task(t('c.note.tpl.agenda.t3')),
+            ],
+          },
+          h2(t('c.note.tpl.agenda.h2')),
+          para(''),
+        ],
+      },
     },
-  },
-  {
-    id: 'quotes',
-    label: 'Citações',
-    icon: 'chatbox-ellipses-outline',
-    defaultTitle: 'Caderno de Citações',
-    content: {
-      type: 'doc',
-      content: [
-        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Trechos & Referências' }] },
-        {
-          type: 'blockquote',
-          content: [{ type: 'paragraph', content: [{ type: 'text', text: '“Citação...” — p. 00' }] }],
-        },
-        { type: 'paragraph', content: [{ type: 'text', text: 'Comentário: ' }] },
-      ],
+    {
+      id: 'quotes',
+      label: t('c.note.tpl.quotes'),
+      icon: 'chatbox-ellipses-outline',
+      defaultTitle: t('c.note.tpl.quotes.title'),
+      content: {
+        type: 'doc',
+        content: [
+          h2(t('c.note.tpl.quotes.h1')),
+          { type: 'blockquote', content: [para(t('c.note.tpl.quotes.quote'))] },
+          para(t('c.note.tpl.quotes.comment')),
+        ],
+      },
     },
-  },
-];
+  ];
+}

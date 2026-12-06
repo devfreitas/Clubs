@@ -5,7 +5,7 @@ import {
   noteStats,
   noteToPlainText,
   noteQuotes,
-  NOTE_TEMPLATES,
+  getNoteTemplates,
 } from '../noteText.ts';
 import { readableOn } from '../colorUtils.ts';
 
@@ -75,7 +75,7 @@ describe('noteToPlainText', () => {
   });
 
   it('mantém todos os modelos válidos', () => {
-    assert.equal(NOTE_TEMPLATES.length, 3);
+    assert.equal(getNoteTemplates().length, 3);
   });
 });
 

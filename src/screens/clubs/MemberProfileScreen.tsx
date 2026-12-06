@@ -5,16 +5,16 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  ActivityIndicator,
   Pressable,
   Alert,
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { useT, dateLocale } from '../../i18n';
+import LoadingMark from '../../components/ui/LoadingMark';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
@@ -50,6 +50,7 @@ interface MemberVotedItem {
 }
 
 export default function MemberProfileScreen({ route, navigation }: Props) {
+  const t = useT();
   const tabInset = useTabBarInset();
   const topInset = useHeaderInset();
   const { clubId, userId } = route.params;
@@ -64,7 +65,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
   const [memberUser, setMemberUser] = useState<User | null>(null);
   const [membershipRole, setMembershipRole] = useState<ClubRole>('member');
   const [joinedAt, setJoinedAt] = useState<string | null>(null);
-  const [clubName, setClubName] = useState<string>('Clube');
+  const [clubName, setClubName] = useState<string>(t('b.clubFallback'));
   const [clubColor, setClubColor] = useState<string>(colors.accent);
   const [isViewerAdmin, setIsViewerAdmin] = useState<boolean>(false);
 
@@ -190,8 +191,8 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
 
           const formattedVotes: MemberVotedItem[] = votes.map((v) => ({
             pollId: v.poll_id,
-            question: pollMap.get(v.poll_id) || 'Enquete do clube',
-            optionText: optionMap.get(v.option_id) || 'Opção selecionada',
+            question: pollMap.get(v.poll_id) || t('b.mp.pollFallback'),
+            optionText: optionMap.get(v.option_id) || t('b.mp.optionFallback'),
             votedAt: v.created_at,
           }));
 
@@ -223,15 +224,15 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
   function handleAdminAction() {
     if (!isViewerAdmin || isMe) return;
 
-    const memberName = memberUser?.full_name || 'este membro';
+    const memberName = memberUser?.full_name || t('b.mp.thisMember');
     const isTargetAdmin = membershipRole === 'admin';
 
     Alert.alert(
-      'Gerenciar Participação',
-      `O que deseja definir para ${memberName} em ${clubName}?`,
+      t('b.mp.manageTitle'),
+      t('b.mp.manageBody', { name: memberName, club: clubName }),
       [
         {
-          text: isTargetAdmin ? 'Tornar Membro Comum' : 'Promover a Organizador',
+          text: isTargetAdmin ? t('b.mp.makeMember') : t('b.mp.makeAdmin'),
           onPress: async () => {
             try {
               const newRole: ClubRole = isTargetAdmin ? 'member' : 'admin';
@@ -243,23 +244,23 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
 
               if (error) throw error;
               setMembershipRole(newRole);
-              Alert.alert('Sucesso', `${memberName} agora é ${newRole === 'admin' ? 'organizador' : 'membro'}.`);
+              Alert.alert(t('b.mp.success'), t(newRole === 'admin' ? 'b.mp.nowAdmin' : 'b.mp.nowMember', { name: memberName }));
             } catch {
-              Alert.alert('Erro', 'Não foi possível alterar o cargo.');
+              Alert.alert(t('common.error'), t('b.mp.roleFail'));
             }
           },
         },
         {
-          text: 'Remover do Clube',
+          text: t('b.mp.remove'),
           style: 'destructive',
           onPress: () => {
             Alert.alert(
-              'Confirmar Remoção',
-              `Tem certeza de que deseja remover ${memberName} deste clube? A pessoa deixará de ter acesso aos encontros e debates.`,
+              t('b.mp.removeTitle'),
+              t('b.mp.removeBody', { name: memberName }),
               [
-                { text: 'Cancelar', style: 'cancel' },
+                { text: t('common.cancel'), style: 'cancel' },
                 {
-                  text: 'Sim, remover',
+                  text: t('b.mp.removeYes'),
                   style: 'destructive',
                   onPress: async () => {
                     try {
@@ -270,10 +271,10 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                         .eq('user_id', userId);
 
                       if (error) throw error;
-                      Alert.alert('Removido', `${memberName} foi removido do clube.`);
+                      Alert.alert(t('b.mp.removed'), t('b.mp.removedBody', { name: memberName }));
                       navigation.goBack();
                     } catch {
-                      Alert.alert('Erro', 'Não foi possível remover o membro.');
+                      Alert.alert(t('common.error'), t('b.mp.removeFail'));
                     }
                   },
                 },
@@ -281,7 +282,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
             );
           },
         },
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
       ]
     );
   }
@@ -289,14 +290,14 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={clubColor} />
+        <LoadingMark size={72} />
       </View>
     );
   }
 
-  const memberName = memberUser?.full_name || 'Membro do Clube';
+  const memberName = memberUser?.full_name || t('b.mp.clubMember');
   const formattedJoined = joinedAt
-    ? format(parseISO(joinedAt), "MMMM 'de' yyyy", { locale: ptBR })
+    ? format(parseISO(joinedAt), t('c.fmt.monthYear'), { locale: dateLocale() })
     : null;
 
   return (
@@ -341,7 +342,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
             >
               <Ionicons name="settings-outline" size={14} color={colors.textSecondary} />
               <Text style={[styles.adminActionText, { color: colors.textSecondary }]}>
-                Gerenciar
+                {t('b.mp.manage')}
               </Text>
             </Pressable>
           )}
@@ -415,7 +416,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                       },
                     ]}
                   >
-                    {membershipRole === 'admin' ? 'Organizador' : 'Membro'}
+                    {membershipRole === 'admin' ? t('b.role.admin') : t('b.role.member')}
                   </Text>
                 </View>
 
@@ -470,7 +471,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
             >
               <Ionicons name="create-outline" size={14} color={colors.accent} />
               <Text style={[styles.emptyBioPromptText, { color: colors.textSecondary }]}>
-                Adicione sua biografia e seus interesses em Editar perfil.
+                {t('b.mp.addBio')}
               </Text>
             </Pressable>
           ) : null}
@@ -525,7 +526,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                 {attendedEvents.length}
               </Text>
               <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                {attendedEvents.length === 1 ? 'Encontro' : 'Encontros'}
+                {attendedEvents.length === 1 ? t('b.mp.meeting') : t('b.mp.meetings')}
               </Text>
             </View>
 
@@ -536,7 +537,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                 {recentMessages.length}
               </Text>
               <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                {recentMessages.length === 1 ? 'Reflexão' : 'Reflexões'}
+                {recentMessages.length === 1 ? t('b.mp.reflection') : t('b.mp.reflections')}
               </Text>
             </View>
 
@@ -547,7 +548,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                 {votedPolls.length}
               </Text>
               <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                {votedPolls.length === 1 ? 'Votação' : 'Votações'}
+                {votedPolls.length === 1 ? t('b.mp.poll') : t('b.mp.polls')}
               </Text>
             </View>
           </View>
@@ -589,7 +590,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                 },
               ]}
             >
-              Encontros ({attendedEvents.length})
+              {t('b.mp.tabMeetings', { n: attendedEvents.length })}
             </Text>
           </Pressable>
 
@@ -627,7 +628,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                 },
               ]}
             >
-              Debates ({recentMessages.length})
+              {t('b.mp.tabDebates', { n: recentMessages.length })}
             </Text>
           </Pressable>
 
@@ -665,7 +666,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                 },
               ]}
             >
-              Votos ({votedPolls.length})
+              {t('b.mp.tabVotes', { n: votedPolls.length })}
             </Text>
           </Pressable>
         </View>
@@ -698,7 +699,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                       <View style={styles.badgePresence}>
                         <Ionicons name="checkmark-circle" size={13} color={colors.success} />
                         <Text style={[styles.badgePresenceText, { color: colors.success }]}>
-                          Presença Confirmada
+                          {t('b.mp.confirmedBadge')}
                         </Text>
                       </View>
 
@@ -719,9 +720,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                     <View style={styles.activityMetaRow}>
                       <Ionicons name="time-outline" size={13} color={colors.accent} />
                       <Text style={[styles.activityMetaText, { color: colors.textSecondary }]}>
-                        {format(parseISO(ev.date), "EEEE, d 'de' MMMM 'às' HH:mm", {
-                          locale: ptBR,
-                        })}
+                        {format(parseISO(ev.date), t('c.fmt.weekdayLongTime'), { locale: dateLocale() })}
                       </Text>
                     </View>
 
@@ -751,12 +750,12 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                     color={colors.textDisabled}
                   />
                   <Text style={[styles.emptyBoxTitle, { color: colors.text }]}>
-                    Nenhum encontro marcado
+                    {t('b.mp.noMeetings')}
                   </Text>
                   <Text style={[styles.emptyBoxDesc, { color: colors.textSecondary }]}>
                     {isMe
-                      ? 'Você ainda não confirmou presença em encontros deste clube.'
-                      : `${memberName} ainda não participou de encontros neste clube.`}
+                      ? t('b.mp.noMeetingsMe')
+                      : t('b.mp.noMeetingsOther', { name: memberName })}
                   </Text>
                 </View>
               )}
@@ -779,9 +778,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                       <View style={styles.messageBubbleIconRow}>
                         <Ionicons name="chatbubble" size={12} color={clubColor} />
                         <Text style={[styles.messageBubbleDate, { color: colors.textSecondary }]}>
-                          {format(parseISO(msg.created_at), "d 'de' MMM 'às' HH:mm", {
-                            locale: ptBR,
-                          })}
+                          {format(parseISO(msg.created_at), t('c.fmt.dayMonthAt'), { locale: dateLocale() })}
                         </Text>
                       </View>
                     </View>
@@ -804,12 +801,12 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                     color={colors.textDisabled}
                   />
                   <Text style={[styles.emptyBoxTitle, { color: colors.text }]}>
-                    Nenhuma reflexão registrada
+                    {t('b.mp.noReflections')}
                   </Text>
                   <Text style={[styles.emptyBoxDesc, { color: colors.textSecondary }]}>
                     {isMe
-                      ? 'Você ainda não enviou mensagens no chat do clube.'
-                      : `${memberName} ainda não enviou comentários nas discussões do clube.`}
+                      ? t('b.mp.noReflectionsMe')
+                      : t('b.mp.noReflectionsOther', { name: memberName })}
                   </Text>
                 </View>
               )}
@@ -842,7 +839,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                       <View style={styles.badgePresence}>
                         <Ionicons name="checkbox-outline" size={13} color={colors.accent} />
                         <Text style={[styles.badgePresenceText, { color: colors.accent }]}>
-                          Opção Votada
+                          {t('b.mp.votedOption')}
                         </Text>
                       </View>
 
@@ -892,12 +889,12 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
                     color={colors.textDisabled}
                   />
                   <Text style={[styles.emptyBoxTitle, { color: colors.text }]}>
-                    Nenhuma votação
+                    {t('b.mp.noPolls')}
                   </Text>
                   <Text style={[styles.emptyBoxDesc, { color: colors.textSecondary }]}>
                     {isMe
-                      ? 'Você ainda não participou das enquetes de escolha deste clube.'
-                      : `${memberName} ainda não registrou votos em enquetes deste clube.`}
+                      ? t('b.mp.noPollsMe')
+                      : t('b.mp.noPollsOther', { name: memberName })}
                   </Text>
                 </View>
               )}
@@ -919,7 +916,7 @@ export default function MemberProfileScreen({ route, navigation }: Props) {
         >
           <Ionicons name="chatbubbles" size={18} color={colors.onAccent} />
           <Text style={[styles.chatCtaText, { color: colors.onAccent }]}>
-            Abrir Chat do Clube
+            {t('b.mp.openChat')}
           </Text>
         </Pressable>
       </ScrollView>

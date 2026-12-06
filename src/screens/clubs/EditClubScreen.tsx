@@ -8,7 +8,6 @@ import {
   Platform,
   Pressable,
   Alert,
-  ActivityIndicator,
   Switch,
 } from 'react-native';
 import { useForm, useWatch, Controller } from 'react-hook-form';
@@ -17,12 +16,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import LoadingMark from '../../components/ui/LoadingMark';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useClubsStore } from '../../store/clubsStore';
 import { supabase } from '../../lib/supabase';
 import { setClubCover } from '../../lib/api';
-import { t } from '../../i18n';
+import { t, useLang } from '../../i18n';
+import { SUGGESTED_CLUB_TYPES, clubTypeLabel, themeColorName, makeClubSchema } from '../../lib/clubLabels';
 import { FEATURE_KEYS, FEATURE_ICONS, defaultFeatures, resolveFeatures, cyclesNameKey, type ClubFeatures, type FeatureKey } from '../../lib/clubFeatures';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList } from '../../types';
@@ -41,22 +42,12 @@ const THEME_COLORS = [
   { name: 'Café', hex: '#6E503B' },
 ];
 
-const SUGGESTED_TYPES = ['Livro', 'Cinema', 'Séries', 'Games', 'Música', 'Livre'];
-
-const schema = z.object({
-  name: z
-    .string()
-    .min(3, 'O nome deve ter no mínimo 3 caracteres')
-    .max(50, 'Máximo de 50 caracteres'),
-  type: z.string().min(2, 'Informe o tipo do clube'),
-  current_material: z.string().optional(),
-  description: z.string().optional(),
-});
-
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof makeClubSchema>>;
 type Props = NativeStackScreenProps<ClubsStackParamList, 'EditClub'>;
 
 export default function EditClubScreen({ route, navigation }: Props) {
+  const lang = useLang();
+  const schema = React.useMemo(() => makeClubSchema(z), [lang]);
   const tabInset = useTabBarInset();
   const topInset = useHeaderInset();
   const { clubId } = route.params;
@@ -178,18 +169,18 @@ export default function EditClubScreen({ route, navigation }: Props) {
       await fetchClubs();
       navigation.goBack();
     } catch (err: any) {
-      setServerError(err.message || 'Erro ao atualizar o clube.');
+      setServerError(err.message || t('b.edit.updateError'));
     }
   }
 
   function handleLeaveClub() {
     Alert.alert(
-      'Sair do Clube',
+      t('b.edit.leaveTitle'),
       t('club.leaveConfirm'),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('b.common.cancel'), style: 'cancel' },
         {
-          text: 'Sim, sair',
+          text: t('b.edit.leaveYes'),
           style: 'destructive',
           onPress: async () => {
             if (!user) return;
@@ -203,7 +194,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
               await fetchClubs();
               navigation.navigate('ClubList');
             } catch {
-              Alert.alert('Erro', 'Não foi possível sair do clube.');
+              Alert.alert(t('b.common.error'), t('b.edit.leaveError'));
             }
           },
         },
@@ -213,12 +204,12 @@ export default function EditClubScreen({ route, navigation }: Props) {
 
   function handleDeleteClub() {
     Alert.alert(
-      'Excluir Clube',
-      'Esta ação é permanente! Todos os encontros, votações e dados deste clube serão excluídos para todos os membros.',
+      t('b.edit.deleteTitle'),
+      t('b.edit.deleteBody'),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('b.common.cancel'), style: 'cancel' },
         {
-          text: 'Sim, excluir clube',
+          text: t('b.edit.deleteYes'),
           style: 'destructive',
           onPress: async () => {
             try {
@@ -226,7 +217,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
               await fetchClubs();
               navigation.navigate('ClubList');
             } catch {
-              Alert.alert('Erro', 'Não foi possível excluir o clube.');
+              Alert.alert(t('b.common.error'), t('b.edit.deleteError'));
             }
           },
         },
@@ -242,7 +233,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
           { backgroundColor: colors.background },
         ]}
       >
-        <ActivityIndicator size="large" color={colors.accent} />
+        <LoadingMark size={72} />
       </View>
     );
   }
@@ -259,10 +250,10 @@ export default function EditClubScreen({ route, navigation }: Props) {
       >
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>
-            Configurações do Clube
+            {t('b.edit.title')}
           </Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Atualize as informações, tema e preferências do clube.
+            {t('b.edit.subtitle')}
           </Text>
         </View>
 
@@ -283,8 +274,8 @@ export default function EditClubScreen({ route, navigation }: Props) {
               name="name"
               render={({ field: { onChange, onBlur, value } }) => (
                 <Input
-                  label="Nome do clube *"
-                  placeholder="Ex: Clube do Livro da Vila"
+                  label={t('b.form.nameReq')}
+                  placeholder={t('b.form.namePh')}
                   returnKeyType="next"
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -302,16 +293,18 @@ export default function EditClubScreen({ route, navigation }: Props) {
                   { color: colors.textSecondary },
                 ]}
               >
-                Tipo do clube
+                {t('b.form.type')}
               </Text>
 
               <View style={styles.chipsRow}>
-                {SUGGESTED_TYPES.map((t) => {
-                  const isSelected = currentType === t;
+                {SUGGESTED_CLUB_TYPES.map((ty) => {
+                  const isSelected = currentType === ty;
                   return (
                     <Pressable
-                      key={t}
-                      onPress={() => setValue('type', t)}
+                      key={ty}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => setValue('type', ty)}
                       style={[
                         styles.chip,
                         {
@@ -337,7 +330,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
                           },
                         ]}
                       >
-                        {t}
+                        {clubTypeLabel(ty)}
                       </Text>
                     </Pressable>
                   );
@@ -349,7 +342,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
                 name="type"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Input
-                    placeholder="Ou digite outro tipo"
+                    placeholder={t('b.form.typePhEdit')}
                     returnKeyType="next"
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -368,7 +361,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
                   { color: colors.textSecondary },
                 ]}
               >
-                Identidade visual (cor tema)
+                {t('b.form.colorEdit')}
               </Text>
               <View style={styles.colorsRow}>
                 {THEME_COLORS.map((c) => {
@@ -377,6 +370,9 @@ export default function EditClubScreen({ route, navigation }: Props) {
                     <Pressable
                       key={c.hex}
                       onPress={() => setSelectedColor(c.hex)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={themeColorName(c.hex)}
+                      accessibilityState={{ selected: isSelected }}
                       style={[
                         styles.colorCircle,
                         { backgroundColor: c.hex },
@@ -402,8 +398,8 @@ export default function EditClubScreen({ route, navigation }: Props) {
               name="current_material"
               render={({ field: { onChange, onBlur, value } }) => (
                 <Input
-                  label="Tema ou material atual"
-                  placeholder="Ex: Dom Casmurro — Machado de Assis"
+                  label={t('b.form.materialEdit')}
+                  placeholder={t('b.form.materialPh')}
                   returnKeyType="next"
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -418,8 +414,8 @@ export default function EditClubScreen({ route, navigation }: Props) {
               name="description"
               render={({ field: { onChange, onBlur, value } }) => (
                 <Input
-                  label="Descrição ou regras"
-                  placeholder="Ex: Encontros quinzenais aos sábados..."
+                  label={t('b.form.descEdit')}
+                  placeholder={t('b.form.descPhEdit')}
                   multiline
                   numberOfLines={3}
                   textAlignVertical="top"
@@ -484,7 +480,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
             )}
 
             <Button
-              label="Salvar Alterações"
+              label={t('b.edit.save')}
               onPress={() => handleSubmit(onSubmit)()}
               loading={isSubmitting}
               style={{ marginTop: Spacing.xs }}
@@ -495,7 +491,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
         {/* ── Zona de Ações de Associação / Perigo ── */}
         <View style={styles.dangerZone}>
           <Button
-            label="Sair deste Clube"
+            label={t('b.edit.leaveBtn')}
             variant="secondary"
             onPress={handleLeaveClub}
             leftIcon={
@@ -510,7 +506,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
 
           {isAdmin && (
             <Button
-              label="Excluir Clube Permanentemente"
+              label={t('b.edit.deleteBtn')}
               variant="secondary"
               onPress={handleDeleteClub}
               leftIcon={

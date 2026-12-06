@@ -20,28 +20,19 @@ import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
-import { useT } from '../../i18n';
+import { useT, useLang, t } from '../../i18n';
 import { Chip, displayName, rotationOrder } from '../../components/clubs/ClubUi';
 
-const schema = z.object({
-  title: z
-    .string()
-    .min(3, 'O título deve ter no mínimo 3 caracteres')
-    .max(80, 'Máximo de 80 caracteres'),
-  dateStr: z
-    .string()
-    .regex(
-      /^\d{2}\/\d{2}\/\d{4}$/,
-      'Data deve estar no formato DD/MM/AAAA'
-    ),
-  timeStr: z
-    .string()
-    .regex(/^\d{2}:\d{2}$/, 'Horário deve estar no formato HH:MM'),
-  location: z.string().optional(),
-  description: z.string().optional(),
-});
+const makeSchema = () =>
+  z.object({
+    title: z.string().min(3, t('c.event.errTitleMin')).max(80, t('c.event.errTitleMax')),
+    dateStr: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, t('c.event.errDate')),
+    timeStr: z.string().regex(/^\d{2}:\d{2}$/, t('c.event.errTime')),
+    location: z.string().optional(),
+    description: z.string().optional(),
+  });
 
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof makeSchema>>;
 type Props = NativeStackScreenProps<ClubsStackParamList, 'CreateEvent'>;
 
 export default function CreateEventScreen({ route, navigation }: Props) {
@@ -50,7 +41,9 @@ export default function CreateEventScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
   const { user } = useAuthStore();
   const [serverError, setServerError] = useState<string | null>(null);
-  const t = useT();
+  const tt = useT();
+  const lang = useLang();
+  const schema = React.useMemo(() => makeSchema(), [lang]);
   const [hostMembers, setHostMembers] = useState<
     { user_id: string; label: string }[]
   >([]);
@@ -122,7 +115,7 @@ export default function CreateEventScreen({ route, navigation }: Props) {
     const eventDate = new Date(year, month - 1, day, hours, minutes);
 
     if (isNaN(eventDate.getTime())) {
-      setServerError('Data ou horário inválido.');
+      setServerError(t('c.event.errInvalid'));
       return;
     }
 
@@ -166,7 +159,7 @@ export default function CreateEventScreen({ route, navigation }: Props) {
 
       navigation.goBack();
     } catch (err: any) {
-      setServerError(err.message || 'Erro ao criar o encontro.');
+      setServerError(err.message || t('c.event.errCreate'));
     }
   }
 
@@ -182,10 +175,10 @@ export default function CreateEventScreen({ route, navigation }: Props) {
       >
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>
-            Agendar Encontro
+            {tt('c.event.newTitle')}
           </Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Defina o tema da rodada, a data e o local para reunir os membros.
+            {tt('c.event.newSub')}
           </Text>
         </View>
 
@@ -201,8 +194,8 @@ export default function CreateEventScreen({ route, navigation }: Props) {
             name="title"
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
-                label="Título do Encontro *"
-                placeholder="Ex: Discussão dos capítulos 1 a 5"
+                label={tt('c.event.fTitle')}
+                placeholder={tt('c.event.fTitlePh')}
                 returnKeyType="next"
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -220,8 +213,8 @@ export default function CreateEventScreen({ route, navigation }: Props) {
                 name="dateStr"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Input
-                    label="Data (DD/MM/AAAA) *"
-                    placeholder="25/11/2026"
+                    label={tt('c.event.fDate')}
+                    placeholder={tt('c.event.fDatePh')}
                     keyboardType="numeric"
                     returnKeyType="next"
                     onChangeText={onChange}
@@ -239,7 +232,7 @@ export default function CreateEventScreen({ route, navigation }: Props) {
                 name="timeStr"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Input
-                    label="Hora (HH:MM) *"
+                    label={tt('c.event.fTime')}
                     placeholder="19:30"
                     keyboardType="numeric"
                     returnKeyType="next"
@@ -259,8 +252,8 @@ export default function CreateEventScreen({ route, navigation }: Props) {
             name="location"
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
-                label="Local ou Link de vídeo (opcional)"
-                placeholder="Ex: Cafeteria Central ou Link do Meet"
+                label={tt('c.event.fLocation')}
+                placeholder={tt('c.event.fLocationPh')}
                 returnKeyType="next"
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -275,8 +268,8 @@ export default function CreateEventScreen({ route, navigation }: Props) {
             name="description"
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
-                label="Pauta ou detalhes (opcional)"
-                placeholder="Ex: Trazer anotações sobre o desfecho do livro."
+                label={tt('c.event.fDesc')}
+                placeholder={tt('c.event.fDescPh')}
                 multiline
                 numberOfLines={3}
                 textAlignVertical="top"
@@ -291,13 +284,13 @@ export default function CreateEventScreen({ route, navigation }: Props) {
           {hostMembers.length > 0 ? (
             <View style={{ gap: Spacing.sm }}>
               <Text style={{ color: colors.textSecondary, fontSize: Typography.size.sm, fontFamily: Typography.fontFamily.bodyMedium }}>
-                {t('club.event.hostPick')}
+                {tt('club.event.hostPick')}
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
                 {hostMembers.map((m, i) => (
                   <Chip
                     key={m.user_id}
-                    label={i === 0 ? `${m.label} · ${t('club.event.hostTurn')}` : m.label}
+                    label={i === 0 ? `${m.label} · ${tt('club.event.hostTurn')}` : m.label}
                     active={hostId === m.user_id}
                     onPress={() => setHostId(hostId === m.user_id ? null : m.user_id)}
                   />
@@ -308,7 +301,7 @@ export default function CreateEventScreen({ route, navigation }: Props) {
           {cycleId ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, alignItems: 'center' }}>
               <Chip
-                label={t('club.event.linkCycle', { title: cycleTitle ?? '' })}
+                label={tt('club.event.linkCycle', { title: cycleTitle ?? '' })}
                 active={linkCycle}
                 onPress={() => setLinkCycle(!linkCycle)}
               />
@@ -332,7 +325,7 @@ export default function CreateEventScreen({ route, navigation }: Props) {
           )}
 
           <Button
-            label="Confirmar Encontro"
+            label={tt('c.event.confirm')}
             onPress={() => handleSubmit(onSubmit)()}
             loading={isSubmitting}
             style={styles.submitBtn}

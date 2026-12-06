@@ -18,10 +18,12 @@ import ClubCard from '../../components/clubs/ClubCard';
 import Button from '../../components/ui/Button';
 import ScreenHeader from '../../components/ui/ScreenHeader';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useT } from '../../i18n';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubList'>;
 
 export default function ClubListScreen({ navigation }: Props) {
+  const t = useT();
   const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const { user } = useAuthStore();
@@ -36,7 +38,7 @@ export default function ClubListScreen({ navigation }: Props) {
   }, [fetchClubs]);
 
   // Primeiro nome do usuário para saudação acolhedora
-  const firstName = user?.full_name ? user.full_name.split(' ')[0] : 'leitor';
+  const firstName = user?.full_name ? user.full_name.split(' ')[0] : t('b.list.readerFallback');
 
   const renderEmptyState = () => {
     if (isLoading) return null;
@@ -58,17 +60,16 @@ export default function ClubListScreen({ navigation }: Props) {
         </View>
 
         <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          Seus clubes começam aqui
+          {t('b.list.emptyTitle')}
         </Text>
 
         <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-          Reúna amigos para discutir livros, comentar filmes ou compartilhar
-          projetos no seu próprio ritmo.
+          {t('b.list.emptyBody')}
         </Text>
 
         <View style={styles.emptyActions}>
           <Button
-            label="Criar meu primeiro clube"
+            label={t('b.list.createFirst')}
             variant="primary"
             onPress={() => navigation.navigate('CreateClub')}
             leftIcon={
@@ -77,7 +78,7 @@ export default function ClubListScreen({ navigation }: Props) {
           />
 
           <Button
-            label="Entrar com código de convite"
+            label={t('b.list.joinCode')}
             variant="secondary"
             onPress={() => navigation.navigate('JoinClub')}
             leftIcon={
@@ -109,14 +110,14 @@ export default function ClubListScreen({ navigation }: Props) {
         }
         ListHeaderComponent={
           <>
-            <ScreenHeader eyebrow={`Olá, ${firstName}`} title="Meus Clubes" />
+            <ScreenHeader eyebrow={t('b.list.hello', { name: firstName })} title={t('b.list.title')} />
 
             {clubs.length > 0 ? (
               <View style={styles.actionsRow}>
                 <Pressable
                   onPress={() => navigation.navigate('CreateClub')}
                   accessibilityRole="button"
-                  accessibilityLabel="Criar novo clube"
+                  accessibilityLabel={t('b.list.newA11y')}
                   style={({ pressed }) => [
                     styles.actionBtn,
                     {
@@ -128,14 +129,14 @@ export default function ClubListScreen({ navigation }: Props) {
                 >
                   <Ionicons name="add-circle-outline" size={22} color={colors.onAccent} />
                   <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.actionText, { color: colors.onAccent }]}>
-                    Novo clube
+                    {t('b.list.new')}
                   </Text>
                 </Pressable>
 
                 <Pressable
                   onPress={() => navigation.navigate('JoinClub')}
                   accessibilityRole="button"
-                  accessibilityLabel="Entrar num clube com código de convite"
+                  accessibilityLabel={t('b.list.joinA11y')}
                   style={({ pressed }) => [
                     styles.actionBtn,
                     {
@@ -147,7 +148,7 @@ export default function ClubListScreen({ navigation }: Props) {
                 >
                   <Ionicons name="key-outline" size={20} color={colors.accent} />
                   <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.actionText, { color: colors.text }]}>
-                    Entrar com código
+                    {t('b.list.join')}
                   </Text>
                 </Pressable>
               </View>

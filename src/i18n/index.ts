@@ -6,6 +6,10 @@ import common from './strings.common';
 import base from './strings.base';
 import chat from './strings.chat';
 import club from './strings.club';
+import sa from './strings.a';
+import sb from './strings.b';
+import sc from './strings.c';
+import { ptBR, enUS } from 'date-fns/locale';
 
 export type Lang = 'pt' | 'en';
 export type LangPref = 'auto' | Lang;
@@ -14,8 +18,8 @@ type Dict = Record<string, string>;
 export interface Strings { pt: Dict; en: Dict }
 
 const ALL: Strings = {
-  pt: { ...common.pt, ...base.pt, ...chat.pt, ...club.pt },
-  en: { ...common.en, ...base.en, ...chat.en, ...club.en },
+  pt: { ...common.pt, ...base.pt, ...chat.pt, ...club.pt, ...sa.pt, ...sb.pt, ...sc.pt },
+  en: { ...common.en, ...base.en, ...chat.en, ...club.en, ...sa.en, ...sb.en, ...sc.en },
 };
 
 const KEY = 'cenaculum.lang';
@@ -79,3 +83,8 @@ export function useLang(): Lang {
 }
 
 import React from 'react';
+
+/** Locale do date-fns conforme o idioma atual (use junto com useT/useLang para re-renderizar). */
+export function dateLocale() {
+  return useLangStore.getState().lang === 'en' ? enUS : ptBR;
+}

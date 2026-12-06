@@ -26,6 +26,7 @@ import Avatar from '../../components/ui/Avatar';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useT } from '../../i18n';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'EditProfile'>;
 
@@ -49,6 +50,7 @@ interface ImageDraft {
 }
 
 export default function EditProfileScreen({ navigation }: Props) {
+  const t = useT();
   const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -72,7 +74,7 @@ export default function EditProfileScreen({ navigation }: Props) {
   const nicknameTrimmed = nickname.trim();
   const nicknameError =
     nicknameTrimmed.length > 0 && nicknameTrimmed.length < 2
-      ? 'O apelido precisa ter ao menos 2 caracteres.'
+      ? t('a.edit.nickMin')
       : undefined;
 
   const dirty = useMemo(() => {
@@ -94,19 +96,19 @@ export default function EditProfileScreen({ navigation }: Props) {
       if (!dirty || saving) return;
       e.preventDefault();
       Alert.alert(
-        'Descartar alterações?',
-        'Você tem alterações que ainda não foram salvas.',
+        t('a.edit.discardTitle'),
+        t('a.edit.discardBody'),
         [
-          { text: 'Continuar editando', style: 'cancel' },
+          { text: t('a.edit.keepEditing'), style: 'cancel' },
           {
-            text: 'Descartar',
+            text: t('a.edit.discard'),
             style: 'destructive',
             onPress: () => navigation.dispatch(e.data.action),
           },
         ]
       );
     });
-  }, [navigation, dirty, saving]);
+  }, [navigation, dirty, saving, t]);
 
   const pickImage = useCallback(
     async (aspect: [number, number], onPick: (uri: string) => void) => {
@@ -122,8 +124,8 @@ export default function EditProfileScreen({ navigation }: Props) {
         }
       } catch {
         Alert.alert(
-          'Não foi possível abrir a galeria',
-          'Verifique a permissão de acesso às fotos nos ajustes do aparelho.'
+          t('a.pick.errorTitle'),
+          t('a.pick.errorBody')
         );
       }
     },
@@ -175,12 +177,12 @@ export default function EditProfileScreen({ navigation }: Props) {
       // `dirty` ainda é true neste render; `saving` já libera o beforeRemove.
       navigation.goBack();
     } catch (err: any) {
-      const message: string = err?.message ?? 'Erro desconhecido.';
+      const message: string = err?.message ?? t('a.edit.unknownError');
       const missingSetup = /column|bucket|not found|policy/i.test(message);
       Alert.alert(
-        'Não foi possível salvar',
+        t('a.edit.saveFailed'),
         missingSetup
-          ? `${message}\n\nVerifique se a migration supabase/profile_v2.sql foi aplicada.`
+          ? `${message}\n\n${t('a.edit.migrationHint')}`
           : message
       );
     } finally {
@@ -206,7 +208,7 @@ export default function EditProfileScreen({ navigation }: Props) {
               pickImage([16, 9], (uri) => setBackground({ uri, changed: true }))
             }
             accessibilityRole="button"
-            accessibilityLabel="Alterar imagem de fundo"
+            accessibilityLabel={t('a.editProfile.changeCover')}
             style={[
               styles.background,
               {
@@ -234,7 +236,7 @@ export default function EditProfileScreen({ navigation }: Props) {
                     { color: colors.textSecondary },
                   ]}
                 >
-                  Adicionar imagem de fundo
+                  {t('a.edit.addBackground')}
                 </Text>
               </View>
             )}
@@ -247,7 +249,7 @@ export default function EditProfileScreen({ navigation }: Props) {
             >
               <Ionicons name="camera-outline" size={14} color={colors.text} />
               <Text style={[styles.pillBtnText, { color: colors.text }]}>
-                {background.uri ? 'Trocar' : 'Escolher'}
+                {background.uri ? t('a.edit.change') : t('a.edit.choose')}
               </Text>
             </View>
           </Pressable>
@@ -257,7 +259,7 @@ export default function EditProfileScreen({ navigation }: Props) {
               pickImage([1, 1], (uri) => setAvatar({ uri, changed: true }))
             }
             accessibilityRole="button"
-            accessibilityLabel="Alterar foto de perfil"
+            accessibilityLabel={t('a.edit.changePhoto')}
             style={styles.avatarWrap}
           >
             <View
@@ -284,7 +286,7 @@ export default function EditProfileScreen({ navigation }: Props) {
               accessibilityRole="button"
             >
               <Text style={[styles.removeText, { color: colors.textSecondary }]}>
-                Remover foto
+                {t('a.edit.removePhoto')}
               </Text>
             </Pressable>
           ) : null}
@@ -295,7 +297,7 @@ export default function EditProfileScreen({ navigation }: Props) {
               accessibilityRole="button"
             >
               <Text style={[styles.removeText, { color: colors.textSecondary }]}>
-                Remover fundo
+                {t('a.edit.removeBackground')}
               </Text>
             </Pressable>
           ) : null}
@@ -305,29 +307,29 @@ export default function EditProfileScreen({ navigation }: Props) {
         <View style={styles.form}>
           <View style={styles.nameBlock}>
             <Text style={[styles.nameLabel, { color: colors.textSecondary }]}>
-              Nome
+              {t('a.edit.name')}
             </Text>
             <Text style={[styles.nameValue, { color: colors.text }]}>
-              {user?.full_name || 'Leitor'}
+              {user?.full_name || t('a.edit.reader')}
             </Text>
           </View>
 
           <Input
-            label="Apelido"
+            label={t('a.edit.nickname')}
             icon="at-outline"
-            placeholder="Como você é chamado no chat"
+            placeholder={t('a.edit.nicknamePh')}
             value={nickname}
             onChangeText={setNickname}
             maxLength={NICKNAME_MAX}
             autoCapitalize="none"
             autoCorrect={false}
             error={nicknameError}
-            hint="Aparece no chat dos seus clubes. Não substitui o seu nome."
+            hint={t('a.edit.nicknameHint')}
           />
 
           <Input
-            label="Biografia"
-            placeholder="Conte um pouco sobre você, o que gosta de ler, assistir ou jogar."
+            label={t('a.edit.bio')}
+            placeholder={t('a.edit.bioPh')}
             value={bio}
             onChangeText={setBio}
             maxLength={BIO_MAX}
@@ -338,7 +340,7 @@ export default function EditProfileScreen({ navigation }: Props) {
           {/* ── Interesses ── */}
           <View style={styles.interestsBlock}>
             <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-              Interesses em clubes
+              {t('a.edit.interests')}
             </Text>
             <View style={styles.interestsRow}>
               {CLUB_INTERESTS.map((interest) => {
@@ -350,7 +352,7 @@ export default function EditProfileScreen({ navigation }: Props) {
                     onPress={() => toggleInterest(interest)}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: selected }}
-                    accessibilityLabel={interest}
+                    accessibilityLabel={t(`a.interest.${interest}`)}
                     style={({ pressed }) => [
                       styles.interestCard,
                       {
@@ -381,7 +383,7 @@ export default function EditProfileScreen({ navigation }: Props) {
                         { color: selected ? colors.text : colors.textSecondary },
                       ]}
                     >
-                      {interest}
+                      {t(`a.interest.${interest}`)}
                     </Text>
                   </Pressable>
                 );
@@ -403,7 +405,7 @@ export default function EditProfileScreen({ navigation }: Props) {
         ]}
       >
         <Button
-          label="Salvar alterações"
+          label={t('a.edit.save')}
           onPress={handleSave}
           loading={saving}
           disabled={!dirty || !!nicknameError}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ProfileStackParamList } from '../types';
+import { useT } from '../i18n';
 import { useTheme } from '../hooks/useTheme';
 import { getStackScreenOptions } from './headerOptions';
 
@@ -13,6 +14,7 @@ import NoteEditorScreen from '../screens/notes/NoteEditorScreen';
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
 
 export default function ProfileNavigator() {
+  const t = useT();
   const { colors } = useTheme();
 
   return (
@@ -25,17 +27,17 @@ export default function ProfileNavigator() {
       <Stack.Screen
         name="EditProfile"
         component={EditProfileScreen}
-        options={{ title: 'Editar perfil' }}
+        options={{ title: t('a.nav.editProfile') }}
       />
       <Stack.Screen
         name="Settings"
         component={SettingsScreen}
-        options={{ title: 'Configurações' }}
+        options={{ title: t('a.nav.settings') }}
       />
       <Stack.Screen
         name="NotesList"
         component={NotesListScreen}
-        options={{ title: 'Anotações' }}
+        options={{ title: t('a.nav.notes') }}
       />
       <Stack.Screen
         name="NoteEditor"

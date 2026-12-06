@@ -58,7 +58,7 @@ export default function JoinClubScreen({ navigation, route }: Props) {
   async function handleJoin(override?: string) {
     const cleanCode = (override ?? code).trim().toLowerCase();
     if (!cleanCode) {
-      setErrorMsg('Digite ou cole o código de convite.');
+      setErrorMsg(t('a.join.empty'));
       return;
     }
 
@@ -72,8 +72,8 @@ export default function JoinClubScreen({ navigation, route }: Props) {
     } catch (err: any) {
       setErrorMsg(
         err.message?.includes('inválido')
-          ? 'Código de convite inválido ou expirado.'
-          : err.message || 'Não foi possível entrar no clube.'
+          ? t('a.join.invalid')
+          : err.message || t('a.join.failed')
       );
     } finally {
       setLoading(false);
@@ -91,11 +91,10 @@ export default function JoinClubScreen({ navigation, route }: Props) {
       >
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>
-            Entrar com Convite
+            {t('a.join.title')}
           </Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Digite o código de 8 caracteres compartilhado por um membro ou
-            organizador do clube.
+            {t('a.join.subtitle')}
           </Text>
         </View>
 
@@ -115,13 +114,13 @@ export default function JoinClubScreen({ navigation, route }: Props) {
           ]}
         >
           <Input
-            label="Código do Clube"
-            placeholder="Ex: a1b2c3d4"
+            label={t('a.join.codeLabel')}
+            placeholder={t('a.join.codePh')}
             autoCapitalize="none"
             autoCorrect={false}
             value={code}
-            onChangeText={(t) => {
-              setCode(t);
+            onChangeText={(v) => {
+              setCode(v);
               if (errorMsg) setErrorMsg(null);
             }}
             rightElement={
@@ -142,7 +141,7 @@ export default function JoinClubScreen({ navigation, route }: Props) {
                   color={colors.accent}
                 />
                 <Text style={[styles.pasteText, { color: colors.accent }]}>
-                  Colar
+                  {t('a.join.paste')}
                 </Text>
               </Pressable>
             }
@@ -165,7 +164,7 @@ export default function JoinClubScreen({ navigation, route }: Props) {
           )}
 
           <Button
-            label="Entrar no Clube"
+            label={t('a.join.submit')}
             onPress={() => void handleJoin()}
             loading={loading}
             disabled={!code.trim()}
@@ -180,8 +179,7 @@ export default function JoinClubScreen({ navigation, route }: Props) {
             color={colors.textSecondary}
           />
           <Text style={[styles.hintText, { color: colors.textSecondary }]}>
-            Os clubes são privados por padrão para manter as conversas e
-            encontros exclusivos entre os membros.
+            {t('a.join.privacyHint')}
           </Text>
         </View>
       </ScrollView>

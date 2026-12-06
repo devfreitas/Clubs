@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Animated, Image, StyleSheet, type StyleProp, type ImageStyle } from 'react-native';
 import { useTheme } from '../../hooks/useTheme';
+import { useT } from '../../i18n';
 
 const LOGO_LIGHT = require('../../../assets/Cenaculum t5.png');
 const LOGO_DARK = require('../../../assets/Cenaculum t7.png');
@@ -16,6 +17,7 @@ interface Props {
  * Emblema oficial do Cenaculum com adaptação automática ao tema claro/escuro.
  */
 export default function CenaculumLogo({ size = 44, pulse = false, style }: Props) {
+  const t = useT();
   const { isDark } = useTheme();
   const [scale] = useState(() => new Animated.Value(pulse ? 0.94 : 1));
 
@@ -49,7 +51,7 @@ export default function CenaculumLogo({ size = 44, pulse = false, style }: Props
           style,
         ]}
         resizeMode="contain"
-        accessibilityLabel="Logo do Cenaculum"
+        accessibilityLabel={t('a.logo.label')}
       />
     </Animated.View>
   );

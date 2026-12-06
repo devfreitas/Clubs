@@ -9,14 +9,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO, startOfDay, isToday } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../hooks/useTheme';
 import { supabase } from '../../lib/supabase';
 import { cacheGet, cacheSet } from '../../lib/cache';
 import EmptyState from '../../components/ui/EmptyState';
-import { useT } from '../../i18n';
+import { useT, dateLocale } from '../../i18n';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import ScreenHeader from '../../components/ui/ScreenHeader';
 import type { AgendaStackParamList, ClubEvent, RsvpStatus } from '../../types';
@@ -81,7 +80,7 @@ export default function AgendaListScreen({ navigation }: Props) {
           location: e.location,
           created_by: e.created_by,
           created_at: e.created_at,
-          club_name: e.club?.name || 'Clube',
+          club_name: e.club?.name || t('b.clubFallback'),
           club_color: e.club?.color || colors.accent,
           my_rsvp: (myRsvpObj?.status as RsvpStatus) ?? null,
         };
@@ -136,7 +135,7 @@ export default function AgendaListScreen({ navigation }: Props) {
         out.push({
           kind: 'month',
           key: monthKey,
-          label: format(d, "MMMM 'de' yyyy", { locale: ptBR }),
+          label: format(d, t('c.fmt.monthYear'), { locale: dateLocale() }),
         });
       }
       if (!currentDay || currentDay.key !== dayKey) {
@@ -206,7 +205,7 @@ export default function AgendaListScreen({ navigation }: Props) {
 
     const { day } = row;
     const today = isToday(day.date);
-    const weekday = format(day.date, 'EEE', { locale: ptBR })
+    const weekday = format(day.date, 'EEE', { locale: dateLocale() })
       .replace('.', '')
       .toUpperCase();
     const expanded = !!expandedDays[day.key];
@@ -219,7 +218,7 @@ export default function AgendaListScreen({ navigation }: Props) {
         <View style={styles.dateCol}>
           {today ? (
             <View style={[styles.todayBadge, { backgroundColor: colors.accent }]}>
-              <Text style={[styles.todayLabel, { color: colors.onAccent }]}>HOJE</Text>
+              <Text style={[styles.todayLabel, { color: colors.onAccent }]}>{t('c.agenda.todayCaps')}</Text>
               <Text style={[styles.todayNumber, { color: colors.onAccent }]}>
                 {format(day.date, 'd')}
               </Text>
@@ -253,7 +252,7 @@ export default function AgendaListScreen({ navigation }: Props) {
         <View style={styles.eventsCol}>
           {day.events.length === 0 ? (
             <Text style={[styles.emptyDay, { color: colors.textSecondary }]}>
-              Nada marcado para hoje
+              {t('c.agenda.nothingToday')}
             </Text>
           ) : (
             visible.map((ev) => {
@@ -345,8 +344,8 @@ export default function AgendaListScreen({ navigation }: Props) {
         ListHeaderComponent={
           <View style={styles.header}>
             <ScreenHeader
-              eyebrow="Seus encontros"
-              title="Agenda"
+              eyebrow={t('c.agenda.eyebrow')}
+              title={t('nav.agenda')}
             />
 
             {/* Abas de Filtro: Próximos vs Passados */}
@@ -383,7 +382,7 @@ export default function AgendaListScreen({ navigation }: Props) {
                     },
                   ]}
                 >
-                  Próximos
+                  {t('c.agenda.upcomingShort')}
                 </Text>
               </Pressable>
 
@@ -411,7 +410,7 @@ export default function AgendaListScreen({ navigation }: Props) {
                     },
                   ]}
                 >
-                  Passados
+                  {t('c.agenda.pastShort')}
                 </Text>
               </Pressable>
             </View>

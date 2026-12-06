@@ -8,7 +8,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ActivityIndicator,
   Alert,
   type NativeSyntheticEvent,
   type NativeScrollEvent,
@@ -21,6 +20,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import LoadingMark from '../../components/ui/LoadingMark';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useUnreadStore } from '../../store/unreadStore';
@@ -675,7 +675,7 @@ export default function ClubChatScreen({ route, navigation }: Props) {
   if (loading) {
     return (
       <View style={[styles.centerContainer, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.accent} />
+        <LoadingMark size={72} />
       </View>
     );
   }
@@ -721,7 +721,7 @@ export default function ClubChatScreen({ route, navigation }: Props) {
         ListFooterComponent={
           loadingMore ? (
             <View style={{ paddingVertical: Spacing.md, alignItems: 'center' }}>
-              <ActivityIndicator size="small" color={colors.accent} />
+              <LoadingMark size={24} />
             </View>
           ) : undefined
         }

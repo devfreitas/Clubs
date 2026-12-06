@@ -10,7 +10,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
-import { NOTE_TEMPLATES, type NoteTemplate } from '../../lib/noteText';
+import { getNoteTemplates, type NoteTemplate } from '../../lib/noteText';
+import { useT } from '../../i18n';
 
 export type PaperStyle = 'ruled' | 'dotted' | 'plain';
 export type EditorFontSize = 'normal' | 'large' | 'reading';
@@ -33,15 +34,15 @@ interface Props {
 }
 
 const PAPER_OPTIONS: { id: PaperStyle; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { id: 'ruled', label: 'Pautado', icon: 'reorder-four-outline' },
-  { id: 'dotted', label: 'Pontilhado', icon: 'apps-outline' },
-  { id: 'plain', label: 'Liso', icon: 'document-outline' },
+  { id: 'ruled', label: 'c.actions.paper.ruled', icon: 'reorder-four-outline' },
+  { id: 'dotted', label: 'c.actions.paper.dotted', icon: 'apps-outline' },
+  { id: 'plain', label: 'c.actions.paper.plain', icon: 'document-outline' },
 ];
 
 const FONT_OPTIONS: { id: EditorFontSize; label: string; sample: number }[] = [
-  { id: 'normal', label: 'Padrão', sample: 15 },
-  { id: 'large', label: 'Grande', sample: 17 },
-  { id: 'reading', label: 'Leitura', sample: 19 },
+  { id: 'normal', label: 'c.actions.font.normal', sample: 15 },
+  { id: 'large', label: 'c.actions.font.large', sample: 17 },
+  { id: 'reading', label: 'c.actions.font.reading', sample: 19 },
 ];
 
 /** Folha de opções avançadas do editor de notas. */
@@ -62,6 +63,7 @@ export default function NoteActionsModal({
   onDeleteNote,
 }: Props) {
   const { colors } = useTheme();
+  const t = useT();
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -84,7 +86,7 @@ export default function NoteActionsModal({
             <View style={[styles.actionsList, { borderColor: colors.border }]}>
               <ActionRow
                 icon={pinned ? 'pin' : 'pin-outline'}
-                label={pinned ? 'Desafixar do topo' : 'Fixar nota no topo'}
+                label={pinned ? t('c.actions.unpin') : t('c.actions.pin')}
                 onPress={() => {
                   onClose();
                   onTogglePin();
@@ -93,7 +95,7 @@ export default function NoteActionsModal({
               {hasClub ? (
                 <ActionRow
                   icon="chatbubbles-outline"
-                  label="Enviar resumo ao chat do clube"
+                  label={t('c.actions.sendChat')}
                   onPress={() => {
                     onClose();
                     onSendToClubChat();
@@ -102,7 +104,7 @@ export default function NoteActionsModal({
               ) : null}
               <ActionRow
                 icon="copy-outline"
-                label="Copiar texto da nota"
+                label={t('c.actions.copy')}
                 onPress={() => {
                   onClose();
                   onCopyText();
@@ -110,7 +112,7 @@ export default function NoteActionsModal({
               />
               <ActionRow
                 icon="share-outline"
-                label="Compartilhar nota"
+                label={t('c.actions.share')}
                 onPress={() => {
                   onClose();
                   onShare();
@@ -118,7 +120,7 @@ export default function NoteActionsModal({
               />
               <ActionRow
                 icon="trash-outline"
-                label="Excluir esta nota"
+                label={t('c.actions.delete')}
                 destructive
                 isLast
                 onPress={() => {
@@ -130,7 +132,7 @@ export default function NoteActionsModal({
             {/* Estilo do papel */}
             <View style={styles.section}>
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                Papel
+                {t('c.actions.paper')}
               </Text>
               <View style={styles.segmentedRow}>
                 {PAPER_OPTIONS.map((opt) => {
@@ -161,7 +163,7 @@ export default function NoteActionsModal({
                           { color: active ? colors.text : colors.textSecondary },
                         ]}
                       >
-                        {opt.label}
+                        {t(opt.label)}
                       </Text>
                     </Pressable>
                   );
@@ -172,7 +174,7 @@ export default function NoteActionsModal({
             {/* Tamanho da fonte */}
             <View style={styles.section}>
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                Texto
+                {t('c.actions.text')}
               </Text>
               <View style={styles.segmentedRow}>
                 {FONT_OPTIONS.map((opt) => {
@@ -209,7 +211,7 @@ export default function NoteActionsModal({
                           { color: active ? colors.text : colors.textSecondary },
                         ]}
                       >
-                        {opt.label}
+                        {t(opt.label)}
                       </Text>
                     </Pressable>
                   );
@@ -220,10 +222,10 @@ export default function NoteActionsModal({
             {/* Modelos de nota */}
             <View style={styles.section}>
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                Começar de um modelo
+                {t('c.actions.templates')}
               </Text>
               <View style={styles.segmentedRow}>
-                {NOTE_TEMPLATES.map((tpl) => (
+                {getNoteTemplates().map((tpl) => (
                   <Pressable
                     key={tpl.id}
                     onPress={() => {

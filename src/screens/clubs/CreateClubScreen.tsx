@@ -17,6 +17,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../hooks/useTheme';
+import { t, useLang } from '../../i18n';
+import { SUGGESTED_CLUB_TYPES, clubTypeLabel, themeColorName, makeClubSchema } from '../../lib/clubLabels';
 import { createClub, setClubCover } from '../../lib/api';
 import { readableOn } from '../../lib/colorUtils';
 import { useClubsStore } from '../../store/clubsStore';
@@ -37,22 +39,12 @@ export const THEME_COLORS = [
   { name: 'Café', hex: '#6E503B' },
 ];
 
-const SUGGESTED_TYPES = ['Livro', 'Cinema', 'Séries', 'Games', 'Música', 'Livre'];
-
-const schema = z.object({
-  name: z
-    .string()
-    .min(3, 'O nome deve ter no mínimo 3 caracteres')
-    .max(50, 'Máximo de 50 caracteres'),
-  type: z.string().min(2, 'Informe o tipo do clube'),
-  current_material: z.string().optional(),
-  description: z.string().max(400, 'Máximo de 400 caracteres').optional(),
-});
-
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof makeClubSchema>>;
 type Props = NativeStackScreenProps<ClubsStackParamList, 'CreateClub'>;
 
 export default function CreateClubScreen({ navigation }: Props) {
+  const lang = useLang();
+  const schema = React.useMemo(() => makeClubSchema(z, true), [lang]);
   const tabInset = useTabBarInset();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -92,8 +84,8 @@ export default function CreateClubScreen({ navigation }: Props) {
           await setClubCover(newClubId, coverUri);
         } catch {
           Alert.alert(
-            'Clube criado',
-            'Não foi possível enviar a foto agora. Você pode adicioná-la depois em Configurações do clube.'
+            t('b.create.createdTitle'),
+            t('b.create.photoFail')
           );
         }
       }
@@ -101,7 +93,7 @@ export default function CreateClubScreen({ navigation }: Props) {
       await fetchClubs();
       navigation.replace('ClubHub', { clubId: newClubId });
     } catch (err: any) {
-      setCustomError(err.message || 'Erro ao criar o clube. Tente novamente.');
+      setCustomError(err.message || t('b.create.error'));
     }
   }
 
@@ -120,7 +112,7 @@ export default function CreateClubScreen({ navigation }: Props) {
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.intro, { color: colors.textSecondary }]}>
-          Crie um espaço sob medida para reunir seu grupo e marcar os encontros.
+          {t('b.create.intro')}
         </Text>
 
         <ClubCoverPicker uri={coverUri} onChange={setCoverUri} color={selectedColor} />
@@ -131,8 +123,8 @@ export default function CreateClubScreen({ navigation }: Props) {
           name="name"
           render={({ field: { onChange, onBlur, value } }) => (
             <Input
-              label="Nome do clube"
-              placeholder="Ex: Clube do Livro da Vila"
+              label={t('b.form.name')}
+              placeholder={t('b.form.namePh')}
               autoCapitalize="words"
               returnKeyType="next"
               maxLength={50}
@@ -147,15 +139,15 @@ export default function CreateClubScreen({ navigation }: Props) {
         {/* ── Tipo ── */}
         <View style={styles.group}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-            Tipo do clube
+            {t('b.form.type')}
           </Text>
           <View style={styles.chipsRow}>
-            {SUGGESTED_TYPES.map((t) => {
-              const isSelected = currentType === t;
+            {SUGGESTED_CLUB_TYPES.map((ty) => {
+              const isSelected = currentType === ty;
               return (
                 <Pressable
-                  key={t}
-                  onPress={() => setValue('type', t, { shouldValidate: true })}
+                  key={ty}
+                  onPress={() => setValue('type', ty, { shouldValidate: true })}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: isSelected }}
                   style={[
@@ -179,7 +171,7 @@ export default function CreateClubScreen({ navigation }: Props) {
                       },
                     ]}
                   >
-                    {t}
+                    {clubTypeLabel(ty)}
                   </Text>
                 </Pressable>
               );
@@ -191,7 +183,7 @@ export default function CreateClubScreen({ navigation }: Props) {
             name="type"
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
-                placeholder="Ou digite um tipo personalizado"
+                placeholder={t('b.form.typePhCreate')}
                 returnKeyType="next"
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -205,7 +197,7 @@ export default function CreateClubScreen({ navigation }: Props) {
         {/* ── Cor ── */}
         <View style={styles.group}>
           <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-            Cor do clube
+            {t('b.form.colorCreate')}
           </Text>
           <View style={styles.colorsRow}>
             {THEME_COLORS.map((c) => {
@@ -216,7 +208,7 @@ export default function CreateClubScreen({ navigation }: Props) {
                   onPress={() => setSelectedColor(c.hex)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={c.name}
+                  accessibilityLabel={themeColorName(c.hex)}
                   hitSlop={4}
                   style={[
                     styles.colorCircle,
@@ -239,8 +231,8 @@ export default function CreateClubScreen({ navigation }: Props) {
           name="current_material"
           render={({ field: { onChange, onBlur, value } }) => (
             <Input
-              label="Tema ou material inicial (opcional)"
-              placeholder="Ex: Dom Casmurro — Machado de Assis"
+              label={t('b.form.materialCreate')}
+              placeholder={t('b.form.materialPh')}
               icon="bookmark-outline"
               returnKeyType="next"
               onChangeText={onChange}
@@ -256,8 +248,8 @@ export default function CreateClubScreen({ navigation }: Props) {
           name="description"
           render={({ field: { onChange, onBlur, value } }) => (
             <Input
-              label="Descrição ou regras (opcional)"
-              placeholder="Ex: Encontros quinzenais aos sábados para discutir capítulos."
+              label={t('b.form.descCreate')}
+              placeholder={t('b.form.descPhCreate')}
               multiline
               maxLength={400}
               onChangeText={onChange}
@@ -282,7 +274,7 @@ export default function CreateClubScreen({ navigation }: Props) {
           },
         ]}
       >
-        <Button label="Criar clube" onPress={submit} loading={isSubmitting} size="lg" />
+        <Button label={t('b.create.btn')} onPress={submit} loading={isSubmitting} size="lg" />
       </View>
     </KeyboardAvoidingView>
   );

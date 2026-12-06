@@ -6,16 +6,15 @@ import {
   SectionList,
   TextInput,
   RefreshControl,
-  ActivityIndicator,
   Pressable,
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { format, parseISO } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import LoadingMark from '../../components/ui/LoadingMark';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
@@ -24,10 +23,12 @@ import type { ClubsStackParamList, ClubMember } from '../../types';
 import Avatar from '../../components/ui/Avatar';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
 import { useHeaderInset } from '../../hooks/useHeaderInset';
+import { useT, dateLocale } from '../../i18n';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubMembers'>;
 
 export default function ClubMembersScreen({ route, navigation }: Props) {
+  const t = useT();
   const tabInset = useTabBarInset();
   const topInset = useHeaderInset();
   const { clubId } = route.params;
@@ -108,15 +109,15 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
   function handleMemberActions(member: ClubMember) {
     if (!isAdmin || member.user_id === user?.id) return;
 
-    const memberName = member.user?.full_name || 'este membro';
+    const memberName = member.user?.full_name || t('b.mem.thisMember');
     const isTargetAdmin = member.role === 'admin';
 
     Alert.alert(
-      'Gerenciar Membro',
-      `O que deseja fazer com ${memberName}?`,
+      t('b.mem.manageTitle'),
+      t('b.mem.manageBody', { name: memberName }),
       [
         {
-          text: isTargetAdmin ? 'Tornar Membro Comum' : 'Promover a Organizador',
+          text: isTargetAdmin ? t('b.mem.makeRegular') : t('b.mem.promote'),
           onPress: async () => {
             try {
               await supabase
@@ -126,12 +127,12 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
                 .eq('user_id', member.user_id);
               loadMembers();
             } catch {
-              Alert.alert('Erro', 'Não foi possível alterar a função do membro.');
+              Alert.alert(t('b.common.error'), t('b.mem.roleError'));
             }
           },
         },
         {
-          text: 'Remover do Clube',
+          text: t('b.mem.remove'),
           style: 'destructive',
           onPress: async () => {
             try {
@@ -142,11 +143,11 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
                 .eq('user_id', member.user_id);
               loadMembers();
             } catch {
-              Alert.alert('Erro', 'Não foi possível remover o membro.');
+              Alert.alert(t('b.common.error'), t('b.mem.removeError'));
             }
           },
         },
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('b.common.cancel'), style: 'cancel' },
       ]
     );
   }
@@ -160,8 +161,8 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
   const admins = visible.filter((m) => m.role === 'admin');
   const regulars = visible.filter((m) => m.role !== 'admin');
   const sections = [
-    { title: 'Organizadores', data: admins },
-    { title: 'Membros', data: regulars },
+    { title: t('b.mem.admins'), data: admins },
+    { title: t('b.mem.members'), data: regulars },
   ].filter((sec) => sec.data.length > 0);
 
   if (loading) {
@@ -172,7 +173,7 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
           { backgroundColor: colors.background },
         ]}
       >
-        <ActivityIndicator size="large" color={colors.accent} />
+        <LoadingMark size={72} />
       </View>
     );
   }
@@ -218,7 +219,7 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
               <View style={styles.inviteHeader}>
                 <Ionicons name="key-outline" size={20} color={clubColor} />
                 <Text style={[styles.inviteTitle, { color: colors.text }]}>
-                  Convide pessoas para o clube
+                  {t('b.mem.invite')}
                 </Text>
               </View>
 
@@ -253,7 +254,7 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
                     color={colors.onAccent}
                   />
                   <Text style={[styles.copyBtnText, { color: colors.onAccent }]}>
-                    {copied ? 'Copiado!' : 'Copiar'}
+                    {copied ? t('b.mem.copied') : t('b.mem.copy')}
                   </Text>
                 </Pressable>
               </View>
@@ -272,20 +273,18 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder={`Buscar entre ${members.length} ${
-                  members.length === 1 ? 'membro' : 'membros'
-                }`}
+                placeholder={t(members.length === 1 ? 'b.mem.searchOne' : 'b.mem.searchMany', { n: members.length })}
                 placeholderTextColor={colors.textDisabled}
                 selectionColor={colors.accent}
                 autoCorrect={false}
                 style={[styles.searchInput, { color: colors.text }]}
-                accessibilityLabel="Buscar membros"
+                accessibilityLabel={t('b.mem.searchA11y')}
               />
               {query ? (
                 <Pressable
                   onPress={() => setQuery('')}
                   hitSlop={10}
-                  accessibilityLabel="Limpar busca"
+                  accessibilityLabel={t('b.mem.clearSearch')}
                 >
                   <Ionicons name="close-circle" size={18} color={colors.textDisabled} />
                 </Pressable>
@@ -314,7 +313,7 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`Ver perfil de ${memberUser?.full_name || 'membro'}`}
+              accessibilityLabel={t('b.mem.viewProfile', { name: memberUser?.full_name || t('b.mem.memberFallback') })}
             >
               <Avatar
                 uri={memberUser?.avatar_url}
@@ -329,8 +328,8 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
                     style={[styles.memberName, { color: colors.text }]}
                     numberOfLines={1}
                   >
-                    {memberUser?.full_name || 'Membro do Clube'}
-                    {isMe ? ' (Você)' : ''}
+                    {memberUser?.full_name || t('b.mem.clubMember')}
+                    {isMe ? t('b.mem.you') : ''}
                   </Text>
 
                 </View>
@@ -338,9 +337,10 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
                 <Text
                   style={[styles.joinDate, { color: colors.textSecondary }]}
                 >
-                  Entrou em{' '}
-                  {format(parseISO(item.joined_at), "d 'de' MMM, yyyy", {
-                    locale: ptBR,
+                  {t('b.mem.joined', {
+                    date: format(parseISO(item.joined_at), t('b.fmt.dateLong'), {
+                      locale: dateLocale(),
+                    }),
                   })}
                 </Text>
               </View>
@@ -354,7 +354,7 @@ export default function ClubMembersScreen({ route, navigation }: Props) {
                     }}
                     hitSlop={10}
                     style={styles.moreActionBtn}
-                    accessibilityLabel="Gerenciar permissões do membro"
+                    accessibilityLabel={t('b.mem.manageA11y')}
                   >
                     <Ionicons
                       name="ellipsis-vertical"

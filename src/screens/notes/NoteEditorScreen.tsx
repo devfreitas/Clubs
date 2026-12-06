@@ -7,7 +7,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ActivityIndicator,
   Alert,
   ScrollView,
   Share,
@@ -17,7 +16,6 @@ import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { format, parseISO } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import {
   useEditorBridge,
   RichText,
@@ -28,8 +26,9 @@ import {
 } from '@10play/tentap-editor';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import LoadingMark from '../../components/ui/LoadingMark';
 import { useTheme } from '../../hooks/useTheme';
-import { useT } from '../../i18n';
+import { t, useT, useLang, dateLocale } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
@@ -85,6 +84,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
 
   const [pinned, setPinned] = useState(false);
   const tr = useT();
+  const lang = useLang();
   const [shared, setShared] = useState(false);
   const sharedRef = useRef(false);
   const [cycleId, setCycleId] = useState<string | null>(null);
@@ -217,7 +217,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
               borderRadius: Radius.sm,
             },
             placeholderTextColor: colors.textDisabled,
-            hintText: 'Cole ou digite o endereço (https://...)',
+            hintText: t('c.editor.linkHint'),
             doneButton: {
               backgroundColor: colors.accent,
               borderRadius: Radius.sm,
@@ -380,7 +380,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
 
         if (noteToLoad) {
           setCurrentNoteId(noteToLoad.id);
-          setTitle(noteToLoad.title === 'Sem título' ? '' : noteToLoad.title || '');
+          setTitle(noteToLoad.title === 'Sem título' || noteToLoad.title === 'Untitled' ? '' : noteToLoad.title || '');
           setPinned(Boolean(noteToLoad.pinned));
           setStickies(noteToLoad.stickies ?? []);
           setNoteClubId(noteToLoad.club_id ?? null);
@@ -419,10 +419,10 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (!loading) {
       editor.setPlaceholder(
-        'Comece a escrever suas reflexões, citações ou pautas…'
+        t('c.editor.placeholder')
       );
     }
-  }, [editor, loading]);
+  }, [editor, loading, lang]);
 
   // Estilo do papel, tipografia e elementos ricos dentro do ProseMirror
   useEffect(() => {
@@ -573,7 +573,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
     const next = !pinned;
     setPinned(next);
     pinnedRef.current = next;
-    showFeedback(next ? 'Nota fixada no topo' : 'Nota desafixada');
+    showFeedback(next ? t('c.editor.pinnedOn') : t('c.editor.pinnedOff'));
     setTimeout(triggerAutoSave, 0);
   }
 
@@ -587,16 +587,16 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
       editor.setContent(template.content);
       setStats(noteStats(template.content));
       setTimeout(triggerAutoSave, 50);
-      showFeedback(`Modelo "${template.label}" aplicado`);
+      showFeedback(t('c.editor.tplApplied', { name: template.label }));
     };
 
     if (hasContent) {
       Alert.alert(
-        `Aplicar modelo "${template.label}"?`,
-        'Isso substituirá o conteúdo atual desta anotação.',
+        t('c.editor.tplApplyTitle', { name: template.label }),
+        t('c.editor.tplApplyBody'),
         [
-          { text: 'Cancelar', style: 'cancel' },
-          { text: 'Aplicar', onPress: run },
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('c.editor.apply'), onPress: run },
         ]
       );
     } else {
@@ -613,10 +613,10 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
         clubName: noteClub?.name,
         stickies,
       });
-      await Clipboard.setStringAsync(plain || 'Anotação em branco');
-      showFeedback('Texto copiado');
+      await Clipboard.setStringAsync(plain || t('c.card.blank'));
+      showFeedback(t('c.editor.copied'));
     } catch {
-      Alert.alert('Erro', 'Não foi possível copiar o texto.');
+      Alert.alert(t('common.error'), t('c.editor.copyFail'));
     }
   }
 
@@ -630,8 +630,8 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
         stickies,
       });
       await Share.share({
-        title: title.trim() || 'Anotação do Cenaculum',
-        message: plain || 'Anotação em branco',
+        title: title.trim() || t('c.notes.shareTitle'),
+        message: plain || t('c.card.blank'),
       });
     } catch {
       // Usuário cancelou
@@ -649,18 +649,18 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
       }).trim();
 
       if (!plain) {
-        Alert.alert('Nota vazia', 'Escreva algo antes de compartilhar no chat do clube.');
+        Alert.alert(t('c.editor.emptyTitle'), t('c.editor.emptyBody'));
         return;
       }
 
       const preview = plain.length > 600 ? `${plain.slice(0, 597)}…` : plain;
       Alert.alert(
-        `Enviar para ${noteClub.name}?`,
-        'O texto desta anotação será publicado no chat do clube para iniciar o debate.',
+        t('c.editor.sendTitle', { name: noteClub.name }),
+        t('c.editor.sendBody'),
         [
-          { text: 'Cancelar', style: 'cancel' },
+          { text: t('common.cancel'), style: 'cancel' },
           {
-            text: 'Enviar',
+            text: t('c.editor.send'),
             onPress: async () => {
               const { error } = await supabase.from('messages').insert({
                 club_id: noteClub.id,
@@ -668,16 +668,16 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
                 content: `📝 ${preview}`,
               });
               if (error) {
-                Alert.alert('Erro', 'Não foi possível enviar para o chat.');
+                Alert.alert(t('common.error'), t('c.editor.sendFail'));
                 return;
               }
-              showFeedback(`Enviado para ${noteClub.name}`);
+              showFeedback(t('c.editor.sent', { name: noteClub.name }));
             },
           },
         ]
       );
     } catch {
-      Alert.alert('Erro', 'Não foi possível preparar a mensagem.');
+      Alert.alert(t('common.error'), t('c.editor.prepFail'));
     }
   }
 
@@ -686,10 +686,10 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
       navigation.goBack();
       return;
     }
-    Alert.alert('Excluir anotação', 'Esta ação não pode ser desfeita.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('c.actions.delete'), t('c.notes.deleteWarn'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Excluir',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
           try {
@@ -697,7 +697,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             await supabase.from('user_notes').delete().eq('id', currentNoteId);
             navigation.goBack();
           } catch {
-            Alert.alert('Erro', 'Não foi possível excluir a anotação.');
+            Alert.alert(t('common.error'), t('c.notes.deleteFail'));
           }
         },
       },
@@ -705,13 +705,13 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
   }
 
   const formattedUpdated = updatedAt
-    ? format(parseISO(updatedAt), "d 'de' MMM, HH:mm", { locale: ptBR })
+    ? format(parseISO(updatedAt), t('c.fmt.dayMonthTime'), { locale: dateLocale() })
     : null;
 
   const wordsLabel =
     stats.words === 0
       ? null
-      : `${stats.words} ${stats.words === 1 ? 'palavra' : 'palavras'}`;
+      : t(stats.words === 1 ? 'c.editor.word.one' : 'c.editor.word.other', { n: stats.words });
   const metaText = [formattedUpdated, wordsLabel].filter(Boolean).join(' · ');
 
   return (
@@ -735,7 +735,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
           style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.7 : 1 }]}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Salvar e fechar"
+          accessibilityLabel={t('c.editor.saveClose')}
         >
           <Ionicons name="chevron-down" size={26} color={colors.text} />
         </Pressable>
@@ -749,21 +749,21 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             </View>
           ) : savingStatus === 'saving' ? (
             <View style={styles.statusBadge}>
-              <ActivityIndicator size="small" color={colors.accent} />
+              <LoadingMark size={24} />
               <Text style={[styles.statusText, { color: colors.textSecondary }]}>
-                Salvando…
+                {t('c.editor.saving')}
               </Text>
             </View>
           ) : savingStatus === 'saved' ? (
             <View style={styles.statusBadge}>
               <Ionicons name="checkmark-circle-outline" size={14} color={colors.success} />
               <Text style={[styles.statusText, { color: colors.textSecondary }]}>
-                Salvo
+                {t('c.editor.saved')}
               </Text>
             </View>
           ) : (
             <Text style={[styles.statusText, { color: colors.textDisabled }]}>
-              Editando…
+              {t('c.editor.editing')}
             </Text>
           )}
         </View>
@@ -774,7 +774,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.7 : 1 }]}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel="Colar um post-it"
+            accessibilityLabel={t('c.editor.addSticky')}
           >
             <Ionicons name="bookmark" size={21} color={STICKY_COLORS[0]} />
           </Pressable>
@@ -783,7 +783,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.7 : 1 }]}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel="Mais opções da nota"
+            accessibilityLabel={t('c.editor.more')}
           >
             <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
           </Pressable>
@@ -792,7 +792,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
 
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accent} />
+          <LoadingMark size={72} />
         </View>
       ) : (
         <View style={styles.editorContainer}>
@@ -804,7 +804,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             ]}
           >
             <TextInput
-              placeholder="Título"
+              placeholder={t('c.editor.titlePh')}
               placeholderTextColor={colors.textDisabled}
               value={title}
               onChangeText={(text) => {
@@ -819,7 +819,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
               blurOnSubmit
               returnKeyType="next"
               onSubmitEditing={() => editor.focus('start')}
-              accessibilityLabel="Título da anotação"
+              accessibilityLabel={t('c.editor.titleA11y')}
             />
 
             {/* Clube + data/palavras, numa linha só */}
@@ -827,7 +827,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
               <Pressable
                 onPress={() => setPickerOpen(true)}
                 accessibilityRole="button"
-                accessibilityLabel="Escolher clube da anotação"
+                accessibilityLabel={t('c.editor.pickClub')}
                 style={({ pressed }) => [
                   styles.clubChip,
                   {
@@ -851,7 +851,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
                   numberOfLines={1}
                   style={[styles.clubChipText, { color: colors.textSecondary }]}
                 >
-                  {noteClub ? noteClub.name : 'Ligar a um clube'}
+                  {noteClub ? noteClub.name : t('c.editor.linkClub')}
                 </Text>
               </Pressable>
               {metaText ? (
@@ -934,14 +934,14 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
                   styles.materialChip,
                   { backgroundColor: colors.accentMuted, opacity: pressed ? 0.75 : 1 },
                 ]}
-                accessibilityLabel={`Usar ${noteClub.current_material} como título`}
+                accessibilityLabel={t('c.editor.useTitle', { name: noteClub.current_material ?? '' })}
               >
                 <Ionicons name="sparkles-outline" size={13} color={colors.accent} />
                 <Text
                   numberOfLines={1}
                   style={[styles.materialChipText, { color: colors.accent }]}
                 >
-                  Usar “{noteClub.current_material}” como título
+                  {t('c.editor.useTitle', { name: noteClub.current_material ?? '' })}
                 </Text>
               </Pressable>
             ) : null}
@@ -966,7 +966,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
                   <Pressable
                     onPress={() => setStickyModal({ open: true, sticky: null })}
                     accessibilityRole="button"
-                    accessibilityLabel="Colar outro post-it"
+                    accessibilityLabel={t('c.ne.pasteAnother')}
                     style={({ pressed }) => [
                       styles.addSticky,
                       { borderColor: colors.textDisabled, opacity: pressed ? 0.7 : 1 },

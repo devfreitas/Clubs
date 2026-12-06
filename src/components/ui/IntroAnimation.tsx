@@ -32,6 +32,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { Motion, Typography } from '../../constants/theme';
 import { getIntroTarget } from '../../lib/introTarget';
 import { LOGO_GLYPH_PATH, LOGO_STROKES, LOGO_VIEWBOX } from './logoPaths';
+import { useT } from '../../i18n';
 
 /**
  * Abertura do app: "a reunião".
@@ -228,6 +229,7 @@ function Letter({ ch, i, word }: { ch: string; i: number; word: SharedValue<numb
 }
 
 export default function IntroAnimation({ ready, mode, onFirstFrame, onDone }: Props) {
+  const t = useT();
   const { colors, isDark } = useTheme();
   const { width: W, height: H } = useWindowDimensions();
   const tone = isDark ? 'dark' : 'light';
@@ -385,13 +387,13 @@ export default function IntroAnimation({ ready, mode, onFirstFrame, onDone }: Pr
     <Animated.View
       onLayout={onLayout}
       accessible
-      accessibilityLabel="Cenaculum, abrindo o aplicativo"
+      accessibilityLabel={t('a.intro.opening')}
       style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: colors.background }, overlayStyle]}
     >
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={() => setSkipped(true)}
-        accessibilityLabel="Pular abertura"
+        accessibilityLabel={t('a.intro.skip')}
       />
 
       {/* Emblema, centralizado como na abertura nativa */}

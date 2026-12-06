@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -24,62 +24,49 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import AuthLayout from '../../components/auth/AuthLayout';
 import AuthErrorBox from '../../components/auth/AuthErrorBox';
+import { useLang, useT } from '../../i18n';
+import { friendlyAuthError } from '../../lib/authErrors';
 
 // ─── Validação ───────────────────────────────────────────────────────────────
 
-const schema = z
-  .object({
-    full_name: z
-      .string()
-      .min(2, 'Mínimo de 2 caracteres')
-      .max(60, 'Máximo de 60 caracteres'),
-    email: z.string().email('E-mail inválido'),
-    password: z
-      .string()
-      .min(8, 'Mínimo de 8 caracteres')
-      .regex(/[A-Z]/, 'Inclua ao menos uma letra maiúscula')
-      .regex(/[0-9]/, 'Inclua ao menos um número'),
-    confirm_password: z.string().min(1, 'Repita a senha'),
-  })
-  .refine((v) => v.password === v.confirm_password, {
-    message: 'As senhas não coincidem',
-    path: ['confirm_password'],
-  });
+const makeSchema = (t: (k: string) => string) =>
+  z
+    .object({
+      full_name: z
+        .string()
+        .min(2, t('a.reg.val.name2'))
+        .max(60, t('a.reg.val.name60')),
+      email: z.string().email(t('a.val.email')),
+      password: z
+        .string()
+        .min(8, t('a.reg.val.min8'))
+        .regex(/[A-Z]/, t('a.reg.val.upper'))
+        .regex(/[0-9]/, t('a.reg.val.number')),
+      confirm_password: z.string().min(1, t('a.reg.val.repeat')),
+    })
+    .refine((v) => v.password === v.confirm_password, {
+      message: t('a.reg.val.mismatch'),
+      path: ['confirm_password'],
+    });
 
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof makeSchema>>;
 type Field = keyof FormData;
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 // Regras exibidas ao vivo enquanto a pessoa digita a senha
 const PASSWORD_RULES: { label: string; test: (v: string) => boolean }[] = [
-  { label: 'Ao menos 8 caracteres', test: (v) => v.length >= 8 },
-  { label: 'Uma letra maiúscula', test: (v) => /[A-Z]/.test(v) },
-  { label: 'Um número', test: (v) => /[0-9]/.test(v) },
+  { label: 'a.reg.rule8', test: (v) => v.length >= 8 },
+  { label: 'a.reg.ruleUpper', test: (v) => /[A-Z]/.test(v) },
+  { label: 'a.reg.ruleNumber', test: (v) => /[0-9]/.test(v) },
 ];
 
-/** Uma pergunta por tela. */
+/** Uma pergunta por tela (prompt/help são chaves de tradução). */
 const STEPS: { field: Field; prompt: string; help: string }[] = [
-  {
-    field: 'full_name',
-    prompt: 'Como podemos te chamar?',
-    help: 'É assim que os outros membros vão te ver.',
-  },
-  {
-    field: 'email',
-    prompt: 'Qual é o seu e-mail?',
-    help: 'Você vai usar para entrar na sua conta.',
-  },
-  {
-    field: 'password',
-    prompt: 'Crie uma senha',
-    help: 'Escolha algo que só você saiba.',
-  },
-  {
-    field: 'confirm_password',
-    prompt: 'Confirme a senha',
-    help: 'Digite a mesma senha mais uma vez.',
-  },
+  { field: 'full_name', prompt: 'a.reg.name.prompt', help: 'a.reg.name.help' },
+  { field: 'email', prompt: 'a.reg.email.prompt', help: 'a.reg.email.help' },
+  { field: 'password', prompt: 'a.reg.pass.prompt', help: 'a.reg.pass.help' },
+  { field: 'confirm_password', prompt: 'a.reg.confirm.prompt', help: 'a.reg.confirm.help' },
 ];
 const LAST = STEPS.length - 1;
 const SHIFT = 28; // deslocamento horizontal da transição
@@ -88,6 +75,9 @@ const SHIFT = 28; // deslocamento horizontal da transição
 
 export default function RegisterScreen({ navigation }: Props) {
   const { colors } = useTheme();
+  const t = useT();
+  const lang = useLang();
+  const schema = useMemo(() => makeSchema(t), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const { initialize } = useAuthStore();
   const [authError, setAuthError] = useState<string | null>(null);
   const [step, setStep] = useState(0);
@@ -191,15 +181,13 @@ export default function RegisterScreen({ navigation }: Props) {
     if (error) {
       if (error.message.includes('already registered')) {
         // Volta para a etapa do e-mail, onde o problema está
-        setError('email', { message: 'Este e-mail já está cadastrado.' });
+        setError('email', { message: t('a.err.alreadyRegistered') });
         setShake((n) => n + 1);
         go(1);
       } else if (error.message.toLowerCase().includes('rate limit')) {
-        setAuthError(
-          'Limite de envio de e-mails do Supabase atingido. Desative a opção "Confirm email" no painel do Supabase para liberar o cadastro imediato.'
-        );
+        setAuthError(t('a.reg.rateLimit'));
       } else {
-        setAuthError(error.message);
+        setAuthError(friendlyAuthError(error.message));
       }
       return;
     }
@@ -215,7 +203,7 @@ export default function RegisterScreen({ navigation }: Props) {
     if (ok && field === 'confirm_password') {
       const { password, confirm_password } = getValues();
       if (password !== confirm_password) {
-        setError('confirm_password', { message: 'As senhas não coincidem' });
+        setError('confirm_password', { message: t('a.reg.val.mismatch') });
         ok = false;
       }
     }
@@ -248,9 +236,9 @@ export default function RegisterScreen({ navigation }: Props) {
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
                 autoFocus
-                label="Nome completo"
+                label={t('a.reg.nameLabel')}
                 icon="person-outline"
-                placeholder="Seu nome e sobrenome"
+                placeholder={t('a.reg.namePh')}
                 autoCapitalize="words"
                 autoComplete="name"
                 textContentType="name"
@@ -273,9 +261,9 @@ export default function RegisterScreen({ navigation }: Props) {
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
                 autoFocus
-                label="E-mail"
+                label={t('a.login.email')}
                 icon="mail-outline"
-                placeholder="voce@email.com"
+                placeholder={t('a.login.emailPh')}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -300,9 +288,9 @@ export default function RegisterScreen({ navigation }: Props) {
               render={({ field: { onChange, onBlur, value } }) => (
                 <Input
                   autoFocus
-                  label="Senha"
+                  label={t('a.reg.passLabel')}
                   icon="lock-closed-outline"
-                  placeholder="Crie uma senha"
+                  placeholder={t('a.reg.passPh')}
                   passwordToggle
                   autoCapitalize="none"
                   autoComplete="new-password"
@@ -333,7 +321,7 @@ export default function RegisterScreen({ navigation }: Props) {
                         { color: met ? colors.text : colors.textSecondary },
                       ]}
                     >
-                      {rule.label}
+                      {t(rule.label)}
                     </Text>
                   </View>
                 );
@@ -350,9 +338,9 @@ export default function RegisterScreen({ navigation }: Props) {
             render={({ field: { onChange, onBlur, value } }) => (
               <Input
                 autoFocus
-                label="Confirmar senha"
+                label={t('a.reg.confirmLabel')}
                 icon="lock-closed-outline"
-                placeholder="Repita a senha"
+                placeholder={t('a.reg.confirmPh')}
                 passwordToggle
                 autoCapitalize="none"
                 autoComplete="new-password"
@@ -372,12 +360,12 @@ export default function RegisterScreen({ navigation }: Props) {
 
   return (
     <AuthLayout
-      title="Crie sua conta"
+      title={t('a.reg.title')}
       shakeTrigger={shake}
       footer={
         <>
           <Text style={[styles.footerText, { color: colors.textSecondary }]}>
-            Já tem conta?{' '}
+            {t('a.reg.haveAccount')}
           </Text>
           <Pressable
             onPress={() => navigation.navigate('Login')}
@@ -385,7 +373,7 @@ export default function RegisterScreen({ navigation }: Props) {
             accessibilityRole="link"
             style={styles.footerLink}
           >
-            <Text style={[styles.link, { color: colors.accent }]}>Entrar</Text>
+            <Text style={[styles.link, { color: colors.accent }]}>{t('a.reg.signIn')}</Text>
           </Pressable>
         </>
       }
@@ -398,7 +386,7 @@ export default function RegisterScreen({ navigation }: Props) {
               onPress={back}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Voltar para a etapa anterior"
+              accessibilityLabel={t('a.reg.backStep')}
               style={({ pressed }) => [
                 styles.backBtn,
                 {
@@ -416,7 +404,7 @@ export default function RegisterScreen({ navigation }: Props) {
         <View
           style={styles.segments}
           accessible
-          accessibilityLabel={`Etapa ${step + 1} de ${STEPS.length}`}
+          accessibilityLabel={t('a.reg.stepOf', { n: step + 1, total: STEPS.length })}
         >
           {STEPS.map((s, i) => (
             <View
@@ -446,10 +434,10 @@ export default function RegisterScreen({ navigation }: Props) {
             accessibilityRole="header"
             style={[styles.prompt, { color: colors.text }]}
           >
-            {cfg.prompt}
+            {t(cfg.prompt)}
           </Text>
           <Text style={[styles.help, { color: colors.textSecondary }]}>
-            {cfg.help}
+            {t(cfg.help)}
           </Text>
         </View>
 
@@ -459,7 +447,7 @@ export default function RegisterScreen({ navigation }: Props) {
       </Animated.View>
 
       <Button
-        label={step === LAST ? 'Criar conta' : 'Continuar'}
+        label={step === LAST ? t('a.reg.create') : t('a.reg.continue')}
         onPress={next}
         loading={isSubmitting}
         size="lg"
@@ -469,8 +457,7 @@ export default function RegisterScreen({ navigation }: Props) {
 
       {step === LAST ? (
         <Text style={[styles.terms, { color: colors.textSecondary }]}>
-          Ao criar uma conta você concorda com os nossos Termos de Uso e
-          Política de Privacidade.
+          {t('a.reg.terms')}
         </Text>
       ) : null}
     </AuthLayout>

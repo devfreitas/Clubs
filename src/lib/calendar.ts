@@ -1,4 +1,5 @@
 import { Alert, Platform } from 'react-native';
+import { t } from '../i18n';
 import * as Calendar from 'expo-calendar';
 import * as LegacyCalendar from 'expo-calendar/legacy';
 import type { ClubEvent } from '../types';
@@ -25,14 +26,14 @@ export async function addEventToDeviceCalendar(
 ): Promise<void> {
   const start = new Date(event.date);
   if (Number.isNaN(start.getTime())) {
-    Alert.alert('Erro', 'Data do encontro inválida.');
+    Alert.alert(t('a.cal.errorTitle'), t('a.cal.invalidDate'));
     return;
   }
 
   const title = clubName ? `${event.title} — ${clubName}` : event.title;
   const endDate = new Date(start.getTime() + DEFAULT_DURATION_MS);
   const notes =
-    [clubName ? `Clube: ${clubName}` : null, event.description]
+    [clubName ? t('a.cal.clubLine', { name: clubName }) : null, event.description]
       .filter(Boolean)
       .join('\n\n') || undefined;
   const location = event.location ?? undefined;
@@ -42,14 +43,14 @@ export async function addEventToDeviceCalendar(
     const permission = await Calendar.requestCalendarPermissions(true);
     if (!permission.granted) {
       Alert.alert(
-        'Permissão necessária',
-        'Permita o acesso ao calendário nas configurações do celular para adicionar o encontro.'
+        t('a.cal.permTitle'),
+        t('a.cal.permBody')
       );
       return;
     }
 
     const calendar = await pickWritableCalendar();
-    if (!calendar) throw new Error('Nenhum calendário editável encontrado');
+    if (!calendar) throw new Error(t('a.cal.noneEditable'));
 
     await calendar.addEventWithForm({ title, startDate: start, endDate, location, notes });
     return;
@@ -69,8 +70,8 @@ export async function addEventToDeviceCalendar(
   } catch (err: any) {
     console.warn('Erro ao abrir calendário:', err);
     Alert.alert(
-      'Calendário indisponível',
-      `Não foi possível abrir o calendário do celular.\n\n${err?.message ?? ''}`.trim()
+      t('a.cal.unavailableTitle'),
+      `${t('a.cal.unavailableBody')}\n\n${err?.message ?? ''}`.trim()
     );
   }
 }

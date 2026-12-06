@@ -16,6 +16,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import CenaculumLogo from '../ui/CenaculumLogo';
 import { registerIntroTarget } from '../../lib/introTarget';
+import { useT } from '../../i18n';
 
 interface AuthLayoutProps {
   title: string;
@@ -45,6 +46,7 @@ export default function AuthLayout({
   heroLogo = false,
   shakeTrigger = 0,
 }: AuthLayoutProps) {
+  const t = useT();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   // A abertura animada "pousa" o emblema exatamente sobre esta logo.
@@ -145,7 +147,7 @@ export default function AuthLayout({
               onPress={onBack}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Voltar"
+              accessibilityLabel={t('a.common.back')}
               style={({ pressed }) => [
                 styles.backButton,
                 {

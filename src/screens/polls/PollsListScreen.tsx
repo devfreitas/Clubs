@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO, isPast } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../hooks/useTheme';
@@ -21,7 +20,7 @@ import type { ClubsStackParamList, Poll } from '../../types';
 import Button from '../../components/ui/Button';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
 import { useHeaderInset } from '../../hooks/useHeaderInset';
-import { useT } from '../../i18n';
+import { useT, dateLocale } from '../../i18n';
 
 interface PollWithMeta extends Poll {
   votes_count: number;
@@ -145,17 +144,16 @@ export default function PollsListScreen({ route, navigation }: Props) {
         </View>
 
         <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          Nenhuma votação realizada
+          {t('c.poll.emptyTitle')}
         </Text>
 
         <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-          Votações ajudam o clube a decidir democraticamente qual será o
-          próximo livro, filme ou tema de discussão.
+          {t('c.poll.emptyBody')}
         </Text>
 
         {isAdmin && (
           <Button
-            label="Criar primeira votação"
+            label={t('c.poll.createFirst')}
             onPress={() => navigation.navigate('CreatePoll', { clubId })}
             leftIcon={<Ionicons name="add" size={18} color={colors.onAccent} />}
             style={{ width: '100%', marginTop: Spacing.sm }}
@@ -189,7 +187,7 @@ export default function PollsListScreen({ route, navigation }: Props) {
                 {clubName}
               </Text>
               <Text style={[styles.title, { color: colors.text }]}>
-                Votações do Clube
+                {t('c.poll.clubPolls')}
               </Text>
             </View>
 
@@ -272,7 +270,7 @@ export default function PollsListScreen({ route, navigation }: Props) {
                       { color: isClosed ? colors.textDisabled : colors.success },
                     ]}
                   >
-                    {isClosed ? 'ENCERRADA' : 'VOTAÇÃO ATIVA'}
+                    {isClosed ? t('c.poll.badgeClosed') : t('c.poll.badgeActive')}
                   </Text>
                 </View>
 
@@ -301,16 +299,12 @@ export default function PollsListScreen({ route, navigation }: Props) {
                     style={[styles.dateText, { color: colors.textSecondary }]}
                   >
                     {isClosed
-                      ? `Encerrou em ${format(
-                          parseISO(item.closes_at),
-                          "d 'de' MMM",
-                          { locale: ptBR }
-                        )}`
-                      : `Encerra em ${format(
-                          parseISO(item.closes_at),
-                          "d 'de' MMMM",
-                          { locale: ptBR }
-                        )}`}
+                      ? t('c.poll.closedOn', {
+                          date: format(parseISO(item.closes_at), t('c.fmt.dayMonthLong'), { locale: dateLocale() }),
+                        })
+                      : t('c.poll.closesOn', {
+                          date: format(parseISO(item.closes_at), t('c.fmt.dayMonthLong'), { locale: dateLocale() }),
+                        })}
                   </Text>
                 </View>
               )}

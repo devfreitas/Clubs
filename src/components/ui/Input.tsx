@@ -10,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
+import { useT } from '../../i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -46,6 +47,7 @@ const Input = forwardRef<any, InputProps>(
     },
     ref
   ) => {
+    const t = useT();
     const { colors } = useTheme();
     const [focused, setFocused] = useState(false);
     const [revealed, setRevealed] = useState(false);
@@ -68,7 +70,7 @@ const Input = forwardRef<any, InputProps>(
         onPress={() => setRevealed((v) => !v)}
         hitSlop={12}
         accessibilityRole="button"
-        accessibilityLabel={revealed ? 'Ocultar senha' : 'Mostrar senha'}
+        accessibilityLabel={revealed ? t('a.input.hide') : t('a.input.show')}
         style={styles.toggle}
       >
         <Ionicons

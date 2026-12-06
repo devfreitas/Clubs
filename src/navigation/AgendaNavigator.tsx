@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { AgendaStackParamList } from '../types';
+import { useT } from '../i18n';
 import { useTheme } from '../hooks/useTheme';
 import { getFloatingStackScreenOptions } from './headerOptions';
 
@@ -13,6 +14,7 @@ import MemberProfileScreen from '../screens/clubs/MemberProfileScreen';
 const Stack = createNativeStackNavigator<AgendaStackParamList>();
 
 export default function AgendaNavigator() {
+  const t = useT();
   const { colors } = useTheme();
 
   return (
@@ -27,22 +29,22 @@ export default function AgendaNavigator() {
       <Stack.Screen
         name="EventDetail"
         component={EventDetailScreen}
-        options={{ title: 'Encontro' }}
+        options={{ title: t('a.nav.event') }}
       />
       <Stack.Screen
         name="EventAgenda"
         component={EventAgendaScreen as any}
-        options={{ title: 'Pauta' }}
+        options={{ title: t('a.nav.agenda') }}
       />
       <Stack.Screen
         name="EventMinutes"
         component={EventMinutesScreen as any}
-        options={{ title: 'Ata' }}
+        options={{ title: t('a.nav.minutes') }}
       />
       <Stack.Screen
         name="MemberProfile"
         component={MemberProfileScreen as any}
-        options={{ title: 'Perfil' }}
+        options={{ title: t('a.nav.profile') }}
       />
     </Stack.Navigator>
   );

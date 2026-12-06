@@ -1,4 +1,5 @@
 import { Alert } from 'react-native';
+import { t } from './../i18n';
 import * as ImagePicker from 'expo-image-picker';
 
 /**
@@ -19,8 +20,8 @@ export async function pickImage(
     return result.assets[0]?.uri ?? null;
   } catch {
     Alert.alert(
-      'Não foi possível abrir a galeria',
-      'Verifique a permissão de acesso às fotos nos ajustes do aparelho.'
+      t('a.pick.errorTitle'),
+      t('a.pick.errorBody')
     );
     return null;
   }

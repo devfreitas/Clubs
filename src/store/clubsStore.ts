@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { create } from 'zustand';
 import type { ClubWithMeta, ClubRole } from '../types';
 import { supabase } from '../lib/supabase';
@@ -61,7 +62,7 @@ export const useClubsStore = create<ClubsState>((set, get) => ({
 
       set({ clubs: mapped });
     } catch (err: any) {
-      set({ error: err.message ?? 'Erro ao carregar clubes' });
+      set({ error: err.message ?? t('a.clubs.loadError') });
     } finally {
       set({ isLoading: false });
     }

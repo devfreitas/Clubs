@@ -17,9 +17,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { format, parseISO } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import LoadingMark from '../../components/ui/LoadingMark';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
@@ -40,7 +40,8 @@ import { resolveFeatures } from '../../lib/clubFeatures';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useClubUnread } from '../../store/unreadStore';
-import { useT } from '../../i18n';
+import { useT, t, dateLocale } from '../../i18n';
+import { clubTypeLabel, plural } from '../../lib/clubLabels';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -50,7 +51,7 @@ function formatSafeEventDate(dateString: string): string {
   try {
     const parsed = parseISO(dateString);
     if (isNaN(parsed.getTime())) return dateString;
-    return format(parsed, "EEEE, d 'de' MMMM 'às' HH:mm", { locale: ptBR });
+    return format(parsed, t('b.hub.fmt.eventLong'), { locale: dateLocale() });
   } catch {
     return dateString;
   }
@@ -68,9 +69,9 @@ function getEventCountdown(dateString: string): string | null {
       (eventDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
     );
 
-    if (diffDays === 0) return 'É hoje!';
-    if (diffDays === 1) return 'Amanhã';
-    if (diffDays > 1 && diffDays <= 7) return `Em ${diffDays} dias`;
+    if (diffDays === 0) return t('b.hub.today');
+    if (diffDays === 1) return t('b.hub.tomorrow');
+    if (diffDays > 1 && diffDays <= 7) return t('b.hub.inDays', { n: diffDays });
     return null;
   } catch {
     return null;
@@ -106,7 +107,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
       headerRight: () => (
         <FloatingIconButton
           icon="settings-outline"
-          label="Configurações do clube"
+          label={t('b.hub.settingsA11y')}
           onPress={() => navigation.navigate('EditClub', { clubId: club.id })}
         />
       ),
@@ -242,7 +243,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
         const m: any = lastMsg[0];
         const a = Array.isArray(m.author) ? m.author[0] : m.author;
         setLastMessage({
-          author: (a?.nickname?.trim() || a?.full_name || 'Membro').split(' ')[0],
+          author: (a?.nickname?.trim() || a?.full_name || t('b.hub.member')).split(' ')[0],
           content: m.content ?? '',
         });
       } else {
@@ -265,7 +266,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
       }
     } catch (err: any) {
       console.error('Erro ao carregar dados do hub:', err);
-      setLoadError(err?.message || 'Falha ao carregar as informações do clube.');
+      setLoadError(err?.message || t('b.hub.loadFail'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -311,7 +312,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
       });
       if (error) throw error;
     } catch {
-      Alert.alert('Erro', 'Não foi possível confirmar presença.');
+      Alert.alert(t('b.common.error'), t('b.hub.rsvpError'));
       loadClubData();
     } finally {
       setRsvpLoading(false);
@@ -340,7 +341,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
       setClub((prev) => (prev ? { ...prev, current_material: clean || null } : null));
       setIsEditingMaterial(false);
     } catch {
-      Alert.alert('Erro', 'Não foi possível atualizar o material do clube.');
+      Alert.alert(t('b.common.error'), t('b.hub.materialError'));
     } finally {
       setSavingMaterial(false);
     }
@@ -354,7 +355,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           { backgroundColor: colors.background },
         ]}
       >
-        <ActivityIndicator size="large" color={colors.accent} />
+        <LoadingMark size={72} />
       </View>
     );
   }
@@ -375,10 +376,10 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             style={{ marginBottom: Spacing.sm }}
           />
           <Text style={[styles.errorTitle, { color: colors.text }]}>
-            Falha na conexão
+            {tr('b.hub.connFail')}
           </Text>
           <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-            Não foi possível carregar os dados do clube. Verifique sua conexão e tente novamente.
+            {tr('b.hub.connFailBody')}
           </Text>
           <Pressable
             onPress={() => {
@@ -387,7 +388,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             }}
             style={[styles.retryBtn, { backgroundColor: colors.accent }]}
             accessibilityRole="button"
-            accessibilityLabel="Tentar carregar os dados novamente"
+            accessibilityLabel={t('b.hub.retryA11y')}
           >
             <Text style={[styles.retryBtnText, { color: colors.onAccent }]}>Tentar novamente</Text>
           </Pressable>
@@ -409,10 +410,10 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           style={{ marginBottom: Spacing.sm }}
         />
         <Text style={[styles.errorTitle, { color: colors.text }]}>
-          Clube não encontrado
+          {tr('b.hub.notFound')}
         </Text>
         <Text style={[styles.errorText, { color: colors.textSecondary }]}>
-          Este clube não existe ou seu acesso foi revogado.
+          {tr('b.hub.notFoundBody')}
         </Text>
         <Pressable
           onPress={() => navigation.goBack()}
@@ -425,10 +426,10 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             },
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Voltar para a lista de clubes"
+          accessibilityLabel={tr('b.hub.backToList')}
         >
           <Text style={[styles.retryBtnText, { color: colors.onAccent }, { color: colors.text }]}>
-            Voltar
+            {tr('b.hub.back')}
           </Text>
         </Pressable>
       </View>
@@ -440,9 +441,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
 
 
   const onClub = readableOn(clubColor);
-  const memberLabel = `${club.member_count} ${
-    club.member_count === 1 ? 'membro' : 'membros'
-  }`;
+  const memberLabel = plural('b.members', club.member_count);
   const eventDate = nextEvent ? parseISO(nextEvent.date) : null;
   const eventValid = !!eventDate && !isNaN(eventDate.getTime());
   const countdown = nextEvent ? getEventCountdown(nextEvent.date) : null;
@@ -454,9 +453,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
     fill: string;
     ink: string;
   }[] = [
-    { key: 'going', label: 'Vou', icon: 'checkmark', fill: colors.success, ink: '#FFFFFF' },
-    { key: 'maybe', label: 'Talvez', icon: 'help', fill: colors.accent, ink: colors.onAccent },
-    { key: 'not_going', label: 'Não vou', icon: 'close', fill: colors.error, ink: '#FFFFFF' },
+    { key: 'going', label: tr('b.hub.going'), icon: 'checkmark', fill: colors.success, ink: '#FFFFFF' },
+    { key: 'maybe', label: tr('b.hub.maybe'), icon: 'help', fill: colors.accent, ink: colors.onAccent },
+    { key: 'not_going', label: tr('b.hub.notGoing'), icon: 'close', fill: colors.error, ink: '#FFFFFF' },
   ];
 
   return (
@@ -500,14 +499,14 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               ]}
             >
               <Text style={[styles.pillText, { color: colors.text }]}>
-                {club.type.toUpperCase()}
+                {clubTypeLabel(club.type).toUpperCase()}
               </Text>
             </View>
             {isAdmin ? (
               <View style={[styles.pill, { borderColor: colors.border }]}>
                 <Ionicons name="shield-checkmark" size={11} color={colors.textSecondary} />
                 <Text style={[styles.pillText, { color: colors.textSecondary }]}>
-                  Organizador
+                  {tr('b.hub.admin')}
                 </Text>
               </View>
             ) : null}
@@ -530,7 +529,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             <Pressable
               onPress={() => navigation.navigate('ClubMembers', { clubId: club.id })}
               accessibilityRole="button"
-              accessibilityLabel={`Membros do clube, ${memberLabel}. Ver todos`}
+              accessibilityLabel={tr('b.hub.membersA11y', { label: memberLabel })}
               style={({ pressed }) => [styles.membersBtn, { opacity: pressed ? 0.75 : 1 }]}
             >
               <View style={styles.avatarStack}>
@@ -562,7 +561,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             <Pressable
               onPress={handleCopyInviteCode}
               accessibilityRole="button"
-              accessibilityLabel="Copiar código de convite"
+              accessibilityLabel={tr('b.hub.copyCodeA11y')}
               style={({ pressed }) => [
                 styles.codeBtn,
                 { borderColor: colors.border, opacity: pressed ? 0.75 : 1 },
@@ -579,7 +578,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                   { color: copiedCode ? colors.success : colors.text },
                 ]}
               >
-                {copiedCode ? 'Copiado!' : club.invite_code}
+                {copiedCode ? tr('b.hub.copied') : club.invite_code}
               </Text>
             </Pressable>
 
@@ -609,17 +608,17 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           >
             <View style={styles.cardHeader}>
               <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>
-                PRÓXIMO ENCONTRO
+                {tr('b.hub.nextEvent')}
               </Text>
               {isAdmin ? (
                 <Pressable
                   onPress={() => navigation.navigate('CreateEvent', { clubId: club.id })}
                   hitSlop={8}
-                  accessibilityLabel="Agendar novo encontro"
+                  accessibilityLabel={tr('b.hub.scheduleA11y')}
                   style={styles.linkBtn}
                 >
                   <Ionicons name="add" size={16} color={colors.accent} />
-                  <Text style={[styles.linkText, { color: colors.accent }]}>Agendar</Text>
+                  <Text style={[styles.linkText, { color: colors.accent }]}>{tr('b.hub.schedule')}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -642,7 +641,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                       {format(eventDate, 'dd')}
                     </Text>
                     <Text style={[styles.dateMonth, { color: onClub }]}>
-                      {format(eventDate, 'MMM', { locale: ptBR }).replace('.', '').toUpperCase()}
+                      {format(eventDate, 'MMM', { locale: dateLocale() }).replace('.', '').toUpperCase()}
                     </Text>
                   </View>
                   <View style={styles.eventText}>
@@ -654,7 +653,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                       numberOfLines={1}
                     >
                       {(() => {
-                        const wd = format(eventDate, 'EEEE', { locale: ptBR });
+                        const wd = format(eventDate, 'EEEE', { locale: dateLocale() });
                         return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${format(eventDate, 'HH:mm')}`;
                       })()}
                       {countdown ? `  ·  ${countdown}` : ''}
@@ -685,7 +684,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                         disabled={rsvpLoading}
                         accessibilityRole="radio"
                         accessibilityState={{ selected: active }}
-                        accessibilityLabel={`Presença: ${o.label}`}
+                        accessibilityLabel={tr('b.hub.rsvpA11y', { label: o.label })}
                         style={[
                           styles.segment,
                           i > 0 && { borderLeftWidth: 1, borderLeftColor: colors.border },
@@ -713,8 +712,8 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             ) : (
               <Text style={[styles.emptyLine, { color: colors.textSecondary }]}>
                 {isAdmin
-                  ? 'Nada marcado ainda. Que tal agendar o primeiro encontro?'
-                  : 'Nenhum encontro marcado por enquanto.'}
+                  ? tr('b.hub.noEventAdmin')
+                  : tr('b.hub.noEvent')}
               </Text>
             )}
 
@@ -724,7 +723,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               style={[styles.cardFooter, { borderTopColor: colors.border }]}
             >
               <Text style={[styles.linkText, { color: colors.textSecondary }]}>
-                Todos os encontros
+                {tr('b.hub.allEvents')}
               </Text>
               <Ionicons name="arrow-forward" size={14} color={colors.textSecondary} />
             </Pressable>
@@ -738,7 +737,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           <Pressable
             onPress={() => navigation.navigate('ClubChat', { clubId: club.id })}
             accessibilityRole="button"
-            accessibilityLabel="Abrir o chat do clube"
+            accessibilityLabel={tr('b.hub.chatA11y')}
             style={({ pressed }) => [
               styles.chatCard,
               { backgroundColor: clubColor, opacity: pressed ? 0.92 : 1 },
@@ -748,11 +747,11 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               <Ionicons name="chatbubbles" size={22} color={onClub} />
             </View>
             <View style={styles.chatText}>
-              <Text style={[styles.chatTitle, { color: onClub }]}>Conversa do clube</Text>
+              <Text style={[styles.chatTitle, { color: onClub }]}>{tr('b.hub.chatTitle')}</Text>
               <Text numberOfLines={1} style={[styles.chatSub, { color: onClub }]}>
                 {lastMessage
                   ? `${lastMessage.author}: ${lastMessage.content.replace(/^> [^\n]+\n\n/, '') || '📷'}`
-                  : 'Comece a conversa com o grupo'}
+                  : tr('b.hub.chatEmpty')}
               </Text>
             </View>
             {chatUnread > 0 ? (
@@ -786,17 +785,17 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             ]}
           >
             <View style={styles.cardHeader}>
-              <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>EM PAUTA</Text>
+              <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>{tr('b.hub.onTopic')}</Text>
               {isAdmin && !isEditingMaterial ? (
                 <Pressable
                   onPress={() => toggleEditingMaterial(true)}
                   hitSlop={8}
-                  accessibilityLabel="Alterar material atual"
+                  accessibilityLabel={tr('b.hub.editMaterialA11y')}
                   style={styles.linkBtn}
                 >
                   <Ionicons name="pencil-outline" size={14} color={colors.accent} />
                   <Text style={[styles.linkText, { color: colors.accent }]}>
-                    {club.current_material ? 'Alterar' : 'Definir'}
+                    {club.current_material ? tr('b.hub.change') : tr('b.hub.define')}
                   </Text>
                 </Pressable>
               ) : null}
@@ -805,7 +804,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             {isEditingMaterial ? (
               <View style={styles.editBox}>
                 <TextInput
-                  placeholder="Ex: Dom Casmurro, Machado de Assis"
+                  placeholder={tr('b.hub.materialPh')}
                   placeholderTextColor={colors.textDisabled}
                   value={materialInput}
                   onChangeText={setMaterialInput}
@@ -829,7 +828,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                     style={styles.cancelBtn}
                   >
                     <Text style={[styles.linkText, { color: colors.textSecondary }]}>
-                      Cancelar
+                      {tr('b.hub.cancel')}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -841,7 +840,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                     {savingMaterial ? (
                       <ActivityIndicator size="small" color={colors.onAccent} />
                     ) : (
-                      <Text style={[styles.saveText, { color: colors.onAccent }]}>Salvar</Text>
+                      <Text style={[styles.saveText, { color: colors.onAccent }]}>{tr('b.hub.save')}</Text>
                     )}
                   </Pressable>
                 </View>
@@ -853,8 +852,8 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             ) : (
               <Text style={[styles.emptyLine, { color: colors.textSecondary }]}>
                 {isAdmin
-                  ? 'Defina a obra, o filme ou o tema que o grupo está debatendo.'
-                  : 'O grupo ainda não definiu o que está em pauta.'}
+                  ? tr('b.hub.topicHintAdmin')
+                  : tr('b.hub.topicHint')}
               </Text>
             )}
           </View>
@@ -872,7 +871,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 })
               }
               accessibilityRole="button"
-              accessibilityLabel="Minhas anotações do clube"
+              accessibilityLabel={t('b.hub.notesA11y')}
               style={({ pressed }) => [
                 styles.tile,
                 {
@@ -883,9 +882,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               ]}
             >
               <Ionicons name="document-text-outline" size={22} color={colors.text} />
-              <Text style={[styles.tileTitle, { color: colors.text }]}>Anotações</Text>
+              <Text style={[styles.tileTitle, { color: colors.text }]}>{tr('b.hub.notes')}</Text>
               <Text style={[styles.tileSub, { color: colors.textSecondary }]} numberOfLines={2}>
-                Suas notas sobre este clube
+                {tr('b.hub.notesSub')}
               </Text>
             </Pressable>
             ) : null}
@@ -894,7 +893,7 @@ export default function ClubHubScreen({ route, navigation }: Props) {
             <Pressable
               onPress={() => navigation.navigate('PollsList', { clubId: club.id })}
               accessibilityRole="button"
-              accessibilityLabel="Votações do clube"
+              accessibilityLabel={t('b.hub.pollsA11y')}
               style={({ pressed }) => [
                 styles.tile,
                 {
@@ -910,9 +909,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                   <View style={[styles.liveDot, { backgroundColor: colors.accent }]} />
                 ) : null}
               </View>
-              <Text style={[styles.tileTitle, { color: colors.text }]}>Votações</Text>
+              <Text style={[styles.tileTitle, { color: colors.text }]}>{tr('b.hub.polls')}</Text>
               <Text style={[styles.tileSub, { color: colors.textSecondary }]} numberOfLines={2}>
-                {activePoll ? activePoll.question : 'Decidam juntos o próximo tema'}
+                {activePoll ? activePoll.question : tr('b.hub.pollsSub')}
               </Text>
             </Pressable>
             ) : null}

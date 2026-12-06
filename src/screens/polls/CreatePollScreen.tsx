@@ -20,6 +20,7 @@ import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useT } from '../../i18n';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'CreatePoll'>;
 
@@ -27,13 +28,11 @@ export default function CreatePollScreen({ route, navigation }: Props) {
   const tabInset = useTabBarInset();
   const { clubId } = route.params;
   const { colors } = useTheme();
+  const t = useT();
   const { user } = useAuthStore();
 
   const [question, setQuestion] = useState('');
-  const [options, setOptions] = useState<string[]>([
-    'Opção A',
-    'Opção B',
-  ]);
+  const [options, setOptions] = useState<string[]>(['', '']);
   const [daysDuration, setDaysDuration] = useState<number | null>(7);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -46,7 +45,7 @@ export default function CreatePollScreen({ route, navigation }: Props) {
 
   function handleAddOption() {
     if (options.length >= 8) {
-      Alert.alert('Limite', 'Você pode adicionar no máximo 8 opções.');
+      Alert.alert(t('c.poll.limit'), t('c.poll.limitBody'));
       return;
     }
     setOptions([...options, '']);
@@ -54,7 +53,7 @@ export default function CreatePollScreen({ route, navigation }: Props) {
 
   function handleRemoveOption(index: number) {
     if (options.length <= 2) {
-      Alert.alert('Mínimo', 'Uma votação precisa ter ao menos 2 opções.');
+      Alert.alert(t('c.poll.min'), t('c.poll.minBody'));
       return;
     }
     const updated = options.filter((_, i) => i !== index);
@@ -65,13 +64,13 @@ export default function CreatePollScreen({ route, navigation }: Props) {
     setErrorMsg(null);
     const cleanQuestion = question.trim();
     if (!cleanQuestion) {
-      setErrorMsg('Digite a pergunta ou título da votação.');
+      setErrorMsg(t('c.poll.errQuestion'));
       return;
     }
 
     const cleanOptions = options.map((o) => o.trim()).filter(Boolean);
     if (cleanOptions.length < 2) {
-      setErrorMsg('Preencha pelo menos duas opções válidas.');
+      setErrorMsg(t('c.poll.errOptions'));
       return;
     }
 
@@ -128,7 +127,7 @@ export default function CreatePollScreen({ route, navigation }: Props) {
         clubId,
       });
     } catch (err: any) {
-      setErrorMsg(err.message || 'Erro ao criar a votação.');
+      setErrorMsg(err.message || t('c.poll.errCreate'));
     } finally {
       setSubmitting(false);
     }
@@ -146,10 +145,10 @@ export default function CreatePollScreen({ route, navigation }: Props) {
       >
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>
-            Nova Votação
+            {t('c.poll.newTitle')}
           </Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Decida com os membros qual será o próximo livro, filme ou tema.
+            {t('c.poll.newSub')}
           </Text>
         </View>
 
@@ -161,11 +160,11 @@ export default function CreatePollScreen({ route, navigation }: Props) {
         >
           {/* Pergunta */}
           <Input
-            label="Pergunta da Votação *"
-            placeholder="Ex: Qual será o nosso próximo livro?"
+            label={t('c.poll.question')}
+            placeholder={t('c.poll.questionPh')}
             value={question}
-            onChangeText={(t) => {
-              setQuestion(t);
+            onChangeText={(txt) => {
+              setQuestion(txt);
               if (errorMsg) setErrorMsg(null);
             }}
           />
@@ -178,16 +177,16 @@ export default function CreatePollScreen({ route, navigation }: Props) {
                 { color: colors.textSecondary },
               ]}
             >
-              Opções para escolha (mínimo 2)
+              {t('c.poll.options')}
             </Text>
 
             {options.map((opt, idx) => (
               <View key={idx} style={styles.optionRow}>
                 <View style={{ flex: 1 }}>
                   <Input
-                    placeholder={`Opção ${idx + 1}`}
+                    placeholder={t('c.poll.optionN', { n: idx + 1 })}
                     value={opt}
-                    onChangeText={(t) => handleOptionChange(idx, t)}
+                    onChangeText={(txt) => handleOptionChange(idx, txt)}
                   />
                 </View>
 
@@ -225,7 +224,7 @@ export default function CreatePollScreen({ route, navigation }: Props) {
                   { color: colors.accent },
                 ]}
               >
-                Adicionar mais uma opção
+                {t('c.poll.addOption')}
               </Text>
             </Pressable>
           </View>
@@ -238,14 +237,14 @@ export default function CreatePollScreen({ route, navigation }: Props) {
                 { color: colors.textSecondary },
               ]}
             >
-              Duração da votação
+              {t('c.poll.duration')}
             </Text>
             <View style={styles.durationChips}>
               {[
-                { label: '3 dias', val: 3 },
-                { label: '7 dias', val: 7 },
-                { label: '14 dias', val: 14 },
-                { label: 'Sem prazo', val: null },
+                { label: t('c.poll.days', { n: 3 }), val: 3 },
+                { label: t('c.poll.days', { n: 7 }), val: 7 },
+                { label: t('c.poll.days', { n: 14 }), val: 14 },
+                { label: t('c.poll.noDeadline'), val: null },
               ].map((d) => {
                 const isSelected = daysDuration === d.val;
                 return (
@@ -302,7 +301,7 @@ export default function CreatePollScreen({ route, navigation }: Props) {
           )}
 
           <Button
-            label="Abrir Votação"
+            label={t('c.poll.open')}
             onPress={handleSubmit}
             loading={submitting}
             style={styles.submitBtn}

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import { pickImage } from '../../lib/pickImage';
+import { useT } from '../../i18n';
 
 interface Props {
   /** URL atual ou URI local escolhida. */
@@ -15,6 +16,7 @@ interface Props {
 
 /** Área grande e tocável para escolher a foto do clube (proporção 16:9). */
 export default function ClubCoverPicker({ uri, onChange, color }: Props) {
+  const t = useT();
   const { colors } = useTheme();
 
   async function choose() {
@@ -27,7 +29,7 @@ export default function ClubCoverPicker({ uri, onChange, color }: Props) {
       <Pressable
         onPress={choose}
         accessibilityRole="button"
-        accessibilityLabel={uri ? 'Trocar a foto do clube' : 'Adicionar foto do clube'}
+        accessibilityLabel={uri ? t('b.cover.change') : t('b.cover.add')}
         style={({ pressed }) => [
           styles.box,
           {
@@ -50,10 +52,10 @@ export default function ClubCoverPicker({ uri, onChange, color }: Props) {
               <Ionicons name="image-outline" size={26} color={color} />
             </View>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              Adicionar foto do clube
+              {t('b.cover.add')}
             </Text>
             <Text style={[styles.emptyHint, { color: colors.textSecondary }]}>
-              Aparece no card do clube na tela inicial
+              {t('b.cover.hint')}
             </Text>
           </View>
         )}
@@ -66,7 +68,7 @@ export default function ClubCoverPicker({ uri, onChange, color }: Props) {
             ]}
           >
             <Ionicons name="camera-outline" size={14} color={colors.text} />
-            <Text style={[styles.pillText, { color: colors.text }]}>Trocar</Text>
+            <Text style={[styles.pillText, { color: colors.text }]}>{t('b.cover.swap')}</Text>
           </View>
         ) : null}
       </Pressable>
@@ -74,7 +76,7 @@ export default function ClubCoverPicker({ uri, onChange, color }: Props) {
       {uri ? (
         <Pressable onPress={() => onChange(null)} hitSlop={8} accessibilityRole="button">
           <Text style={[styles.remove, { color: colors.textSecondary }]}>
-            Remover foto
+            {t('b.cover.remove')}
           </Text>
         </Pressable>
       ) : null}

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Text, StyleSheet, Pressable } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
@@ -14,15 +14,18 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import AuthLayout from '../../components/auth/AuthLayout';
 import AuthErrorBox from '../../components/auth/AuthErrorBox';
+import { useLang, useT } from '../../i18n';
+import { friendlyAuthError } from '../../lib/authErrors';
 
 // ─── Validação ───────────────────────────────────────────────────────────────
 
-const schema = z.object({
-  email: z.string().email('E-mail inválido'),
-  password: z.string().min(6, 'Mínimo de 6 caracteres'),
-});
+const makeSchema = (t: (k: string) => string) =>
+  z.object({
+    email: z.string().email(t('a.val.email')),
+    password: z.string().min(6, t('a.val.min6')),
+  });
 
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof makeSchema>>;
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
@@ -30,6 +33,9 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export default function LoginScreen({ navigation }: Props) {
   const { colors } = useTheme();
+  const t = useT();
+  const lang = useLang();
+  const schema = useMemo(() => makeSchema(t), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const { initialize } = useAuthStore();
   const [authError, setAuthError] = useState<string | null>(null);
   const [shakeCount, setShakeCount] = useState(0);
@@ -49,11 +55,7 @@ export default function LoginScreen({ navigation }: Props) {
     });
 
     if (error) {
-      setAuthError(
-        error.message.includes('Invalid login credentials')
-          ? 'E-mail ou senha incorretos.'
-          : error.message
-      );
+      setAuthError(friendlyAuthError(error.message));
       setShakeCount((c) => c + 1);
       return;
     }
@@ -69,12 +71,12 @@ export default function LoginScreen({ navigation }: Props) {
     <AuthLayout
       heroLogo
       shakeTrigger={shakeCount}
-      title="Bem-vindo de volta"
-      subtitle="Entre para acompanhar seus clubes, encontros e votações."
+      title={t('a.login.title')}
+      subtitle={t('a.login.subtitle')}
       footer={
         <>
           <Text style={[styles.footerText, { color: colors.textSecondary }]}>
-            Ainda não tem conta?{' '}
+            {t('a.login.noAccount')}
           </Text>
           <Pressable
             onPress={() => navigation.navigate('Register')}
@@ -83,7 +85,7 @@ export default function LoginScreen({ navigation }: Props) {
             style={styles.footerLink}
           >
             <Text style={[styles.link, { color: colors.accent }]}>
-              Criar conta
+              {t('a.login.create')}
             </Text>
           </Pressable>
         </>
@@ -94,9 +96,9 @@ export default function LoginScreen({ navigation }: Props) {
         name="email"
         render={({ field: { onChange, onBlur, value } }) => (
           <Input
-            label="E-mail"
+            label={t('a.login.email')}
             icon="mail-outline"
-            placeholder="voce@email.com"
+            placeholder={t('a.login.emailPh')}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
@@ -118,9 +120,9 @@ export default function LoginScreen({ navigation }: Props) {
         render={({ field: { onChange, onBlur, value } }) => (
           <Input
             ref={passRef}
-            label="Senha"
+            label={t('a.login.password')}
             icon="lock-closed-outline"
-            placeholder="Sua senha"
+            placeholder={t('a.login.passwordPh')}
             passwordToggle
             autoCapitalize="none"
             autoComplete="current-password"
@@ -138,7 +140,7 @@ export default function LoginScreen({ navigation }: Props) {
       {authError ? <AuthErrorBox message={authError} /> : null}
 
       <Button
-        label="Entrar"
+        label={t('a.login.submit')}
         onPress={submit}
         loading={isSubmitting}
         size="lg"

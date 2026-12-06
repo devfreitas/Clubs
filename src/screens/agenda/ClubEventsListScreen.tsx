@@ -9,9 +9,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format, parseISO, isFuture } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { useT, dateLocale } from '../../i18n';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
@@ -24,6 +24,7 @@ import { useHeaderInset } from '../../hooks/useHeaderInset';
 type Props = NativeStackScreenProps<ClubsStackParamList, 'ClubEventsList'>;
 
 export default function ClubEventsListScreen({ route, navigation }: Props) {
+  const t = useT();
   const tabInset = useTabBarInset();
   const topInset = useHeaderInset();
   const { clubId } = route.params;
@@ -121,17 +122,16 @@ export default function ClubEventsListScreen({ route, navigation }: Props) {
         </View>
 
         <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          Nenhum encontro agendado
+          {t('agenda.emptyUpcoming')}
         </Text>
 
         <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-          Marque discussões regulares para debater capítulos e manter o ritmo do
-          clube.
+          {t('c.agenda.clubEmptyBody')}
         </Text>
 
         {isAdmin && (
           <Button
-            label="Agendar primeiro encontro"
+            label={t('c.agenda.scheduleFirst')}
             onPress={() => navigation.navigate('CreateEvent', { clubId })}
             leftIcon={<Ionicons name="add" size={18} color={colors.onAccent} />}
             style={{ width: '100%', marginTop: Spacing.sm }}
@@ -164,7 +164,7 @@ export default function ClubEventsListScreen({ route, navigation }: Props) {
                 {clubName}
               </Text>
               <Text style={[styles.title, { color: colors.text }]}>
-                Encontros
+                {t('c.agenda.meetingsTitle')}
               </Text>
             </View>
 
@@ -247,11 +247,7 @@ export default function ClubEventsListScreen({ route, navigation }: Props) {
                 <Text
                   style={[styles.infoText, { color: colors.textSecondary }]}
                 >
-                  {format(
-                    parsed,
-                    "EEEE, d 'de' MMMM 'às' HH:mm",
-                    { locale: ptBR }
-                  )}
+                  {format(parsed, t('c.fmt.weekdayLongTime'), { locale: dateLocale() })}
                 </Text>
               </View>
 

@@ -15,6 +15,7 @@ import { Typography, Spacing, Radius } from '../../constants/theme';
 import { readableOn } from '../../lib/colorUtils';
 import { STICKY_COLORS } from './StickyNote';
 import type { Sticky } from '../../types';
+import { useT } from '../../i18n';
 
 interface Props {
   visible: boolean;
@@ -48,6 +49,7 @@ function StickyModalContent({
   onDelete,
 }: Omit<Props, 'visible'>) {
   const { colors } = useTheme();
+  const t = useT();
   const [text, setText] = useState(sticky?.text ?? '');
   const [color, setColor] = useState(sticky?.color ?? STICKY_COLORS[0]);
 
@@ -62,7 +64,7 @@ function StickyModalContent({
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       <View style={[styles.sheet, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.text }]}>
-          {sticky ? 'Editar post-it' : 'Novo post-it'}
+          {sticky ? t('c.sticky.edit') : t('c.sticky.new')}
         </Text>
 
         <View style={[styles.preview, { backgroundColor: color }]}>
@@ -73,7 +75,7 @@ function StickyModalContent({
             maxLength={120}
             value={text}
             onChangeText={setText}
-            placeholder="Lembrete rápido…"
+            placeholder={t('c.sticky.placeholder')}
             placeholderTextColor={`${ink}88`}
             style={[styles.input, { color: ink }]}
           />
@@ -100,13 +102,13 @@ function StickyModalContent({
 
         <View style={styles.actions}>
           {sticky && onDelete ? (
-            <Pressable onPress={onDelete} style={styles.iconBtn} accessibilityLabel="Excluir post-it">
+            <Pressable onPress={onDelete} style={styles.iconBtn} accessibilityLabel={t('c.sticky.delete')}>
               <Ionicons name="trash-outline" size={22} color={colors.error} />
             </Pressable>
           ) : null}
           <View style={{ flex: 1 }} />
           <Pressable onPress={onClose} style={styles.cancelBtn}>
-            <Text style={[styles.cancelText, { color: colors.textSecondary }]}>Cancelar</Text>
+            <Text style={[styles.cancelText, { color: colors.textSecondary }]}>{t('common.cancel')}</Text>
           </Pressable>
           <Pressable
             disabled={!canSave}
@@ -114,7 +116,7 @@ function StickyModalContent({
             style={[styles.saveBtn, { backgroundColor: colors.accent, opacity: canSave ? 1 : 0.4 }]}
           >
             <Text style={[styles.saveText, { color: colors.onAccent }]}>
-              {sticky ? 'Salvar' : 'Colar na nota'}
+              {sticky ? t('common.save') : t('c.sticky.paste')}
             </Text>
           </Pressable>
         </View>

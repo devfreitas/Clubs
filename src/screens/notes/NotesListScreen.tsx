@@ -107,7 +107,7 @@ export default function NotesListScreen({ route, navigation }: Props) {
       setNotes((prev) => prev.filter((n) => n.id !== noteId));
       await supabase.from('user_notes').delete().eq('id', noteId);
     } catch {
-      Alert.alert('Erro', 'Não foi possível excluir a anotação.');
+      Alert.alert(t('common.error'), t('c.notes.deleteFail'));
       loadNotes();
     }
   }
@@ -118,7 +118,7 @@ export default function NotesListScreen({ route, navigation }: Props) {
       .from('user_notes')
       .update({ pinned: !note.pinned })
       .eq('id', note.id);
-    if (error) Alert.alert('Erro', 'Não foi possível fixar a anotação.');
+    if (error) Alert.alert(t('common.error'), t('c.notes.pinFail'));
     loadNotes();
   }
 
@@ -129,14 +129,14 @@ export default function NotesListScreen({ route, navigation }: Props) {
       .insert({
         club_id: note.club_id ?? null,
         user_id: user.id,
-        title: `${note.title || 'Sem título'} (cópia)`,
+        title: t('c.notes.copyTitle', { title: note.title || t('c.card.untitledCap') }),
         content: note.content,
         stickies: note.stickies ?? [],
       })
       .select('id')
       .single();
     if (error || !data) {
-      Alert.alert('Erro', 'Não foi possível duplicar a anotação.');
+      Alert.alert(t('common.error'), t('c.notes.dupFail'));
       return;
     }
     loadNotes();
@@ -151,8 +151,8 @@ export default function NotesListScreen({ route, navigation }: Props) {
     });
     try {
       await Share.share({
-        title: note.title || 'Anotação do Cenaculum',
-        message: plain || 'Anotação em branco',
+        title: note.title || t('c.notes.shareTitle'),
+        message: plain || t('c.card.blank'),
       });
     } catch {
       // cancelado
@@ -160,20 +160,20 @@ export default function NotesListScreen({ route, navigation }: Props) {
   }
 
   function openOptions(note: Note) {
-    Alert.alert(note.title || 'Sem título', undefined, [
-      { text: note.pinned ? 'Desafixar' : 'Fixar no topo', onPress: () => togglePin(note) },
-      { text: 'Compartilhar', onPress: () => shareNote(note) },
-      { text: 'Duplicar', onPress: () => duplicateNote(note) },
+    Alert.alert(note.title || t('c.card.untitledCap'), undefined, [
+      { text: note.pinned ? t('c.actions.unpin') : t('c.actions.pin'), onPress: () => togglePin(note) },
+      { text: t('common.share'), onPress: () => shareNote(note) },
+      { text: t('c.notes.duplicate'), onPress: () => duplicateNote(note) },
       {
-        text: 'Excluir',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () =>
-          Alert.alert('Excluir anotação', 'Esta ação não pode ser desfeita.', [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Excluir', style: 'destructive', onPress: () => deleteNote(note.id) },
+          Alert.alert(t('c.actions.delete'), t('c.notes.deleteWarn'), [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('common.delete'), style: 'destructive', onPress: () => deleteNote(note.id) },
           ]),
       },
-      { text: 'Cancelar', style: 'cancel' },
+      { text: t('common.cancel'), style: 'cancel' },
     ]);
   }
 
@@ -210,11 +210,11 @@ export default function NotesListScreen({ route, navigation }: Props) {
   // Fixadas primeiro; os rótulos só aparecem quando há as duas seções
   const rows: Row[] = [];
   if (pinnedNotes.length > 0 && otherNotes.length > 0) {
-    rows.push({ kind: 'label', key: 'l-pinned', text: 'Fixadas' });
+    rows.push({ kind: 'label', key: 'l-pinned', text: t('c.notes.pinned') });
   }
   pinnedNotes.forEach((n) => rows.push({ kind: 'note', key: n.id, note: n }));
   if (pinnedNotes.length > 0 && otherNotes.length > 0) {
-    rows.push({ kind: 'label', key: 'l-others', text: 'Outras' });
+    rows.push({ kind: 'label', key: 'l-others', text: t('c.notes.others') });
   }
   otherNotes.forEach((n) => rows.push({ kind: 'note', key: n.id, note: n }));
 
@@ -244,23 +244,23 @@ export default function NotesListScreen({ route, navigation }: Props) {
     return (
       <EmptyState
         icon="document-text-outline"
-        title={noNotesAtAll ? t('notes.emptyTitle') : 'Nada por aqui'}
+        title={noNotesAtAll ? t('notes.emptyTitle') : t('c.notes.nothingTitle')}
         subtitle={
           noNotesAtAll
             ? t('notes.emptyBody')
             : activeClub
-            ? `Você ainda não tem anotações em ${activeClub.name}.`
+            ? t('c.notes.noneInClub', { name: activeClub.name })
             : normalizedQuery
-            ? 'Nenhuma anotação corresponde à busca.'
-            : 'Nenhuma anotação neste filtro.'
+            ? t('c.notes.noSearchMatch')
+            : t('c.notes.noFilterMatch')
         }
       />
     );
   };
 
   const filters: { key: Filter; label: string; color: string | null }[] = [
-    { key: 'all', label: 'Todas', color: null },
-    { key: 'none', label: 'Pessoais', color: null },
+    { key: 'all', label: t('c.notes.filterAll'), color: null },
+    { key: 'none', label: t('c.notes.filterPersonal'), color: null },
     ...clubs.map((c) => ({
       key: c.id,
       label: c.name,
@@ -281,17 +281,17 @@ export default function NotesListScreen({ route, navigation }: Props) {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Buscar anotações"
+            placeholder={t('c.notes.search')}
             placeholderTextColor={colors.textDisabled}
             style={[styles.searchInput, { color: colors.text }]}
             returnKeyType="search"
-            accessibilityLabel="Buscar anotações"
+            accessibilityLabel={t('c.notes.search')}
           />
           {searchQuery.length > 0 ? (
             <Pressable
               onPress={() => setSearchQuery('')}
               hitSlop={8}
-              accessibilityLabel="Limpar busca"
+              accessibilityLabel={t('c.notes.clearSearch')}
             >
               <Ionicons name="close-circle" size={18} color={colors.textDisabled} />
             </Pressable>
@@ -389,7 +389,7 @@ export default function NotesListScreen({ route, navigation }: Props) {
       <Pressable
         onPress={createNote}
         accessibilityRole="button"
-        accessibilityLabel="Nova anotação"
+        accessibilityLabel={t('c.notes.new')}
         style={({ pressed }) => [
           styles.fab,
           Shadow.md,

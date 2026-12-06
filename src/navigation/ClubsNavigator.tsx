@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ClubsStackParamList } from '../types';
+import { useT } from '../i18n';
 import { useTheme } from '../hooks/useTheme';
 import { getFloatingStackScreenOptions, getStackScreenOptions } from './headerOptions';
 
@@ -29,6 +30,7 @@ import EventMinutesScreen from '../screens/agenda/EventMinutesScreen';
 const Stack = createNativeStackNavigator<ClubsStackParamList>();
 
 export default function ClubsNavigator() {
+  const t = useT();
   const { colors } = useTheme();
 
   return (
@@ -56,7 +58,7 @@ export default function ClubsNavigator() {
           headerLeft: undefined,
           headerTitle: undefined,
           presentation: 'modal',
-          title: 'Novo Clube',
+          title: t('a.nav.newClub'),
         }}
       />
       <Stack.Screen
@@ -69,42 +71,42 @@ export default function ClubsNavigator() {
           headerLeft: undefined,
           headerTitle: undefined,
           presentation: 'modal',
-          title: 'Entrar num Clube',
+          title: t('a.nav.joinClub'),
         }}
       />
       <Stack.Screen
         name="EditClub"
         component={EditClubScreen}
         getId={({ params }) => (params as any)?.clubId}
-        options={{ title: 'Configurações' }}
+        options={{ title: t('a.nav.settings') }}
       />
       <Stack.Screen
         name="ClubMembers"
         component={ClubMembersScreen}
         getId={({ params }) => (params as any)?.clubId}
-        options={{ title: 'Membros' }}
+        options={{ title: t('a.nav.members') }}
       />
       <Stack.Screen
         name="MemberProfile"
         component={MemberProfileScreen}
-        options={{ title: 'Perfil' }}
+        options={{ title: t('a.nav.profile') }}
       />
       <Stack.Screen
         name="ClubChat"
         component={ClubChatScreen}
         getId={({ params }) => (params as any)?.clubId}
-        options={{ title: 'Chat do Clube' }}
+        options={{ title: t('a.nav.chat') }}
       />
       <Stack.Screen
         name="ClubEventsList"
         component={ClubEventsListScreen}
         getId={({ params }) => (params as any)?.clubId}
-        options={{ title: 'Encontros' }}
+        options={{ title: t('a.nav.events') }}
       />
       <Stack.Screen
         name="EventDetail"
         component={EventDetailScreen}
-        options={{ title: 'Encontro' }}
+        options={{ title: t('a.nav.event') }}
       />
       <Stack.Screen
         name="CreateEvent"
@@ -116,19 +118,19 @@ export default function ClubsNavigator() {
           headerLeft: undefined,
           headerTitle: undefined,
           presentation: 'modal',
-          title: 'Novo Encontro',
+          title: t('a.nav.newEvent'),
         }}
       />
       <Stack.Screen
         name="PollsList"
         component={PollsListScreen}
         getId={({ params }) => (params as any)?.clubId}
-        options={{ title: 'Votações' }}
+        options={{ title: t('a.nav.polls') }}
       />
       <Stack.Screen
         name="PollDetail"
         component={PollDetailScreen}
-        options={{ title: 'Votação' }}
+        options={{ title: t('a.nav.poll') }}
       />
       <Stack.Screen
         name="CreatePoll"
@@ -140,41 +142,41 @@ export default function ClubsNavigator() {
           headerLeft: undefined,
           headerTitle: undefined,
           presentation: 'modal',
-          title: 'Nova Votação',
+          title: t('a.nav.newPoll'),
         }}
       />
       <Stack.Screen
         name="ClubCycles"
         component={ClubCyclesScreen}
         getId={({ params }) => (params as any)?.clubId}
-        options={{ title: 'Leituras e filmes' }}
+        options={{ title: t('a.nav.cycles') }}
       />
       <Stack.Screen
         name="CycleDetail"
         component={CycleDetailScreen}
-        options={{ title: 'Ciclo' }}
+        options={{ title: t('a.nav.cycle') }}
       />
       <Stack.Screen
         name="Suggestions"
         component={SuggestionsScreen}
         getId={({ params }) => (params as any)?.clubId}
-        options={{ title: 'Sugestões' }}
+        options={{ title: t('a.nav.suggestions') }}
       />
       <Stack.Screen
         name="EventAgenda"
         component={EventAgendaScreen}
-        options={{ title: 'Pauta' }}
+        options={{ title: t('a.nav.agenda') }}
       />
       <Stack.Screen
         name="EventMinutes"
         component={EventMinutesScreen}
-        options={{ title: 'Ata' }}
+        options={{ title: t('a.nav.minutes') }}
       />
       <Stack.Screen
         name="InviteShare"
         component={InviteShareScreen}
         getId={({ params }) => (params as any)?.clubId}
-        options={{ title: 'Convidar' }}
+        options={{ title: t('a.nav.invite') }}
       />
     </Stack.Navigator>
   );
