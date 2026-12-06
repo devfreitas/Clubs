@@ -7,6 +7,7 @@ import { useAuthStore } from '../store/authStore';
 import { useClubsStore } from '../store/clubsStore';
 import { supabase } from '../lib/supabase';
 import AppTabBar from './AppTabBar';
+import { useT } from '../i18n';
 
 // Tab navigators / screens
 import ClubsNavigator from './ClubsNavigator';
@@ -17,6 +18,7 @@ import ProfileNavigator from './ProfileNavigator';
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
+import { useTotalUnread, useUnreadSync } from '../store/unreadStore';
 
 function tabIcon(active: IconName, inactive: IconName) {
   return function TabIcon({
@@ -35,6 +37,9 @@ function tabIcon(active: IconName, inactive: IconName) {
 }
 
 export default function MainTabNavigator() {
+  const t = useT();
+  useUnreadSync();
+  const totalUnread = useTotalUnread();
   const { colors } = useTheme();
   const { user } = useAuthStore();
   const { clubs } = useClubsStore();
@@ -86,7 +91,8 @@ export default function MainTabNavigator() {
         name="Clubs"
         component={ClubsNavigator}
         options={{
-          title: 'Clubes',
+          title: t('nav.clubs'),
+          tabBarBadge: totalUnread > 0 ? totalUnread : undefined,
           tabBarIcon: tabIcon('people', 'people-outline'),
         }}
       />
@@ -94,7 +100,7 @@ export default function MainTabNavigator() {
         name="Agenda"
         component={AgendaNavigator}
         options={{
-          title: 'Agenda',
+          title: t('nav.agenda'),
           tabBarIcon: tabIcon('calendar', 'calendar-outline'),
         }}
       />
@@ -107,7 +113,7 @@ export default function MainTabNavigator() {
           },
         }}
         options={{
-          title: 'Avisos',
+          title: t('nav.notices'),
           tabBarBadge: pendingNotices > 0 ? pendingNotices : undefined,
           tabBarIcon: tabIcon('notifications', 'notifications-outline'),
         }}
@@ -116,7 +122,7 @@ export default function MainTabNavigator() {
         name="Profile"
         component={ProfileNavigator}
         options={{
-          title: 'Perfil',
+          title: t('nav.profile'),
           tabBarIcon: tabIcon('person', 'person-outline'),
         }}
       />

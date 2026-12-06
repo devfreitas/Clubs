@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -8,6 +8,8 @@ import { useAuthStore } from '../../store/authStore';
 import { useThemeStore, type ThemePreference } from '../../store/themeStore';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ProfileStackParamList } from '../../types';
+import { supabase } from '../../lib/supabase';
+import { useLangStore, useT } from '../../i18n';
 import appConfig from '../../../app.json';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
 
@@ -95,6 +97,9 @@ export default function SettingsScreen({ navigation }: Props) {
   const preference = useThemeStore((s) => s.preference);
   const setPreference = useThemeStore((s) => s.setPreference);
 
+  const t = useT();
+  const langPref = useLangStore((st) => st.pref);
+  const setLangPref = useLangStore((st) => st.setPref);
   function handleSignOut() {
     Alert.alert('Sair da conta', 'Tem certeza que deseja sair do aplicativo?', [
       { text: 'Cancelar', style: 'cancel' },
@@ -147,6 +152,41 @@ export default function SettingsScreen({ navigation }: Props) {
                     ]}
                   >
                     {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </Section>
+
+      {/* ── Idioma ── */}
+      <Section title={t('settings.language').toUpperCase()} colors={colors}>
+        <View style={styles.themeBlock}>
+          <View
+            accessibilityRole="radiogroup"
+            style={[styles.segment, { backgroundColor: colors.background, borderColor: colors.border }]}
+          >
+            {([
+              ['auto', t('settings.languageAuto')],
+              ['pt', t('settings.languagePt')],
+              ['en', t('settings.languageEn')],
+            ] as const).map(([value, label]) => {
+              const selected = langPref === value;
+              return (
+                <Pressable
+                  key={value}
+                  onPress={() => setLangPref(value)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={label}
+                  style={[styles.segOption, selected && { backgroundColor: colors.accent }]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.segText, { color: selected ? colors.onAccent : colors.textSecondary }]}
+                  >
+                    {label}
                   </Text>
                 </Pressable>
               );
@@ -229,6 +269,8 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fontFamily.body,
     lineHeight: Typography.size.sm * 1.5,
   },
+  deniedBox: { padding: Spacing.lg, gap: Spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  deniedBtn: { alignSelf: 'flex-start', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.sm },
   divider: { height: StyleSheet.hairlineWidth },
   footer: {
     textAlign: 'center',

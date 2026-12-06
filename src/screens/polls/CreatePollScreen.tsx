@@ -111,6 +111,17 @@ export default function CreatePollScreen({ route, navigation }: Props) {
 
       if (optError) throw optError;
 
+      // Cartão da votação na conversa do clube (falha aqui não impede a votação)
+      if (user) {
+        await supabase.from('messages').insert({
+          club_id: clubId,
+          user_id: user.id,
+          content: '',
+          kind: 'poll',
+          ref_id: poll.id,
+        });
+      }
+
       // Redireciona para o detalhe da votação
       navigation.replace('PollDetail', {
         pollId: poll.id,

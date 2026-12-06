@@ -8,7 +8,7 @@ import { supabase } from './supabase';
 /** Cria um clube e retorna o ID gerado. O usuário vira admin automaticamente. */
 export async function createClub(params: {
   name: string;
-  description?: string; 
+  description?: string;
   type?: string;
   color?: string;
   current_material?: string;

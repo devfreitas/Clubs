@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -20,14 +20,18 @@ import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useT } from '../../i18n';
 
 type Props = NativeStackScreenProps<ClubsStackParamList, 'JoinClub'>;
 
-export default function JoinClubScreen({ navigation }: Props) {
+export default function JoinClubScreen({ navigation, route }: Props) {
   const tabInset = useTabBarInset();
+  const t = useT();
   const { colors } = useTheme();
   const { fetchClubs } = useClubsStore();
-  const [code, setCode] = useState('');
+  const linkCode = route.params?.code;
+  const [code, setCode] = useState(linkCode ?? '');
+  const autoTried = useRef(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -42,8 +46,17 @@ export default function JoinClubScreen({ navigation }: Props) {
     }
   }
 
-  async function handleJoin() {
-    const cleanCode = code.trim().toLowerCase();
+  // Convite por link: entra sozinho
+  useEffect(() => {
+    if (linkCode && !autoTried.current) {
+      autoTried.current = true;
+      void handleJoin(linkCode);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkCode]);
+
+  async function handleJoin(override?: string) {
+    const cleanCode = (override ?? code).trim().toLowerCase();
     if (!cleanCode) {
       setErrorMsg('Digite ou cole o código de convite.');
       return;
@@ -85,6 +98,15 @@ export default function JoinClubScreen({ navigation }: Props) {
             organizador do clube.
           </Text>
         </View>
+
+        {linkCode ? (
+          <View style={[styles.linkBanner, { backgroundColor: colors.accentMuted }]}>
+            <Ionicons name="link-outline" size={16} color={colors.accent} />
+            <Text style={[styles.linkBannerText, { color: colors.text }]}>
+              {loading ? t('join.joining') : t('join.fromLink')}
+            </Text>
+          </View>
+        ) : null}
 
         <View
           style={[
@@ -144,7 +166,7 @@ export default function JoinClubScreen({ navigation }: Props) {
 
           <Button
             label="Entrar no Clube"
-            onPress={handleJoin}
+            onPress={() => void handleJoin()}
             loading={loading}
             disabled={!code.trim()}
             style={styles.submitBtn}
@@ -168,6 +190,19 @@ export default function JoinClubScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  linkBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  linkBannerText: {
+    flex: 1,
+    fontSize: Typography.size.sm,
+    fontFamily: Typography.fontFamily.bodyMedium,
+  },
   scroll: {
     padding: Spacing.xl,
     paddingBottom: Spacing['4xl'],

@@ -1,6 +1,7 @@
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import React from 'react';
-import { Colors, Typography } from '../constants/theme';
+import { Platform } from 'react-native';
+import { Colors, Motion, Typography } from '../constants/theme';
 import { FloatingBackButton, FloatingTitle } from '../components/ui/FloatingHeader';
 
 type ThemeColors = typeof Colors.dark | typeof Colors.light;
@@ -26,6 +27,9 @@ export function getStackScreenOptions(
     headerShadowVisible: false,
     headerBackButtonDisplayMode: 'minimal',
     contentStyle: { backgroundColor: colors.background },
+    // Transições: tokens Motion (iOS respeita a duração; Android usa o padrão do sistema)
+    animation: 'slide_from_right',
+    animationDuration: Motion.duration.base + 50,
   };
 }
 
@@ -37,6 +41,20 @@ export function getStackScreenOptions(
 export function getFloatingStackScreenOptions(
   colors: ThemeColors
 ): NativeStackNavigationOptions {
+  if (Platform.OS === 'ios') {
+    // iOS: botão de voltar nativo (no iOS 26 já vem com vidro; um botão próprio
+    // dentro dele aparecia duplicado).
+    return {
+      ...getStackScreenOptions(colors),
+      headerTransparent: true,
+      headerStyle: { backgroundColor: 'transparent' },
+      headerBackVisible: true,
+      headerBackButtonDisplayMode: 'minimal',
+      headerTintColor: colors.text,
+      headerLeft: undefined,
+      headerTitle: ({ children }) => React.createElement(FloatingTitle, null, children),
+    };
+  }
   return {
     ...getStackScreenOptions(colors),
     headerTransparent: true,

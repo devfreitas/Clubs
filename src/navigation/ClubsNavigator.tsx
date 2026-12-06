@@ -19,6 +19,12 @@ import ClubEventsListScreen from '../screens/agenda/ClubEventsListScreen';
 import PollsListScreen from '../screens/polls/PollsListScreen';
 import PollDetailScreen from '../screens/polls/PollDetailScreen';
 import CreatePollScreen from '../screens/polls/CreatePollScreen';
+import ClubCyclesScreen from '../screens/clubs/ClubCyclesScreen';
+import CycleDetailScreen from '../screens/clubs/CycleDetailScreen';
+import SuggestionsScreen from '../screens/clubs/SuggestionsScreen';
+import InviteShareScreen from '../screens/clubs/InviteShareScreen';
+import EventAgendaScreen from '../screens/agenda/EventAgendaScreen';
+import EventMinutesScreen from '../screens/agenda/EventMinutesScreen';
 
 const Stack = createNativeStackNavigator<ClubsStackParamList>();
 
@@ -37,6 +43,7 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="ClubHub"
         component={ClubHubScreen}
+        getId={({ params }) => (params as any)?.clubId}
         options={{ title: '' }}
       />
       <Stack.Screen
@@ -68,11 +75,13 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="EditClub"
         component={EditClubScreen}
+        getId={({ params }) => (params as any)?.clubId}
         options={{ title: 'Configurações' }}
       />
       <Stack.Screen
         name="ClubMembers"
         component={ClubMembersScreen}
+        getId={({ params }) => (params as any)?.clubId}
         options={{ title: 'Membros' }}
       />
       <Stack.Screen
@@ -83,11 +92,13 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="ClubChat"
         component={ClubChatScreen}
+        getId={({ params }) => (params as any)?.clubId}
         options={{ title: 'Chat do Clube' }}
       />
       <Stack.Screen
         name="ClubEventsList"
         component={ClubEventsListScreen}
+        getId={({ params }) => (params as any)?.clubId}
         options={{ title: 'Encontros' }}
       />
       <Stack.Screen
@@ -111,6 +122,7 @@ export default function ClubsNavigator() {
       <Stack.Screen
         name="PollsList"
         component={PollsListScreen}
+        getId={({ params }) => (params as any)?.clubId}
         options={{ title: 'Votações' }}
       />
       <Stack.Screen
@@ -130,6 +142,39 @@ export default function ClubsNavigator() {
           presentation: 'modal',
           title: 'Nova Votação',
         }}
+      />
+      <Stack.Screen
+        name="ClubCycles"
+        component={ClubCyclesScreen}
+        getId={({ params }) => (params as any)?.clubId}
+        options={{ title: 'Leituras e filmes' }}
+      />
+      <Stack.Screen
+        name="CycleDetail"
+        component={CycleDetailScreen}
+        options={{ title: 'Ciclo' }}
+      />
+      <Stack.Screen
+        name="Suggestions"
+        component={SuggestionsScreen}
+        getId={({ params }) => (params as any)?.clubId}
+        options={{ title: 'Sugestões' }}
+      />
+      <Stack.Screen
+        name="EventAgenda"
+        component={EventAgendaScreen}
+        options={{ title: 'Pauta' }}
+      />
+      <Stack.Screen
+        name="EventMinutes"
+        component={EventMinutesScreen}
+        options={{ title: 'Ata' }}
+      />
+      <Stack.Screen
+        name="InviteShare"
+        component={InviteShareScreen}
+        getId={({ params }) => (params as any)?.clubId}
+        options={{ title: 'Convidar' }}
       />
     </Stack.Navigator>
   );

@@ -290,23 +290,23 @@ export default function IntroAnimation({ ready, mode, onFirstFrame, onDone }: Pr
 
       if (mode === 'full') {
         // 1) os membros chegam  2) cada par ergue um arco  3) os arcos se unem
-        fly.value = withTiming(1, { duration: 760, easing: Easing.linear });
-        p1.value = draw(680, 700);
-        p3.value = draw(680, 700);
-        p2.value = draw(1250, 540);
+        fly.value = withTiming(1, { duration: 1300, easing: Easing.linear });
+        p1.value = draw(1150, 1250);
+        p3.value = draw(1150, 1250);
+        p2.value = draw(2200, 950);
         // 4) a sala se ilumina e o nome se reúne
-        glow.value = lamp(1650, 420, 800);
-        word.value = withDelay(1500, withTiming(1, { duration: 800, easing: Easing.linear }));
-        later(() => haptics?.impactAsync(haptics.ImpactFeedbackStyle.Light).catch(() => {}), 1750);
-        later(() => setMinElapsed(true), 2450);
+        glow.value = lamp(2900, 600, 1100);
+        word.value = withDelay(2650, withTiming(1, { duration: 1300, easing: Easing.linear }));
+        later(() => haptics?.impactAsync(haptics.ImpactFeedbackStyle.Light).catch(() => {}), 3100);
+        later(() => setMinElapsed(true), 4300);
       } else {
-        fly.value = withTiming(1, { duration: 280, easing: Easing.linear });
-        p1.value = draw(200, 360);
-        p3.value = draw(200, 360);
-        p2.value = draw(470, 300);
-        glow.value = lamp(640, 300, 400);
-        word.value = withDelay(420, withTiming(1, { duration: 450, easing: Easing.linear }));
-        later(() => setMinElapsed(true), 1100);
+        fly.value = withTiming(1, { duration: 380, easing: Easing.linear });
+        p1.value = draw(260, 480);
+        p3.value = draw(260, 480);
+        p2.value = draw(620, 400);
+        glow.value = lamp(850, 380, 500);
+        word.value = withDelay(540, withTiming(1, { duration: 600, easing: Easing.linear }));
+        later(() => setMinElapsed(true), 1450);
       }
     });
     return () => {

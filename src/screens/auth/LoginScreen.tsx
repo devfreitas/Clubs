@@ -135,17 +135,6 @@ export default function LoginScreen({ navigation }: Props) {
         )}
       />
 
-      <Pressable
-        onPress={() => navigation.navigate('ForgotPassword')}
-        hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
-        accessibilityRole="link"
-        style={styles.forgotRow}
-      >
-        <Text style={[styles.link, { color: colors.accent }]}>
-          Esqueci minha senha
-        </Text>
-      </Pressable>
-
       {authError ? <AuthErrorBox message={authError} /> : null}
 
       <Button
@@ -154,6 +143,7 @@ export default function LoginScreen({ navigation }: Props) {
         loading={isSubmitting}
         size="lg"
       />
+
     </AuthLayout>
   );
 }

@@ -466,6 +466,7 @@ export default function RegisterScreen({ navigation }: Props) {
         style={styles.cta}
       />
 
+
       {step === LAST ? (
         <Text style={[styles.terms, { color: colors.textSecondary }]}>
           Ao criar uma conta você concorda com os nossos Termos de Uso e

@@ -9,6 +9,7 @@ import {
   Pressable,
   Alert,
   ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
@@ -21,6 +22,8 @@ import { useAuthStore } from '../../store/authStore';
 import { useClubsStore } from '../../store/clubsStore';
 import { supabase } from '../../lib/supabase';
 import { setClubCover } from '../../lib/api';
+import { t } from '../../i18n';
+import { FEATURE_KEYS, FEATURE_ICONS, defaultFeatures, resolveFeatures, cyclesNameKey, type ClubFeatures, type FeatureKey } from '../../lib/clubFeatures';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
@@ -80,6 +83,22 @@ export default function EditClubScreen({ route, navigation }: Props) {
 
   const currentType = useWatch({ control, name: 'type' });
 
+  // Funcionalidades: seguem o tipo até o organizador personalizar
+  const [feat, setFeat] = useState<ClubFeatures>(() => defaultFeatures(null));
+  const [featCustom, setFeatCustom] = useState(false);
+  useEffect(() => {
+    if (!featCustom && currentType) setFeat(defaultFeatures(currentType));
+  }, [currentType, featCustom]);
+
+  function toggleFeature(key: FeatureKey, value: boolean) {
+    setFeatCustom(true);
+    setFeat((f) => ({ ...f, [key]: value }));
+  }
+  function resetFeatures() {
+    setFeatCustom(false);
+    setFeat(defaultFeatures(currentType));
+  }
+
   useEffect(() => {
     async function loadClub() {
       try {
@@ -99,6 +118,10 @@ export default function EditClubScreen({ route, navigation }: Props) {
             description: club.description || '',
           });
           if (club.color) setSelectedColor(club.color);
+          if (club.features) {
+            setFeat(resolveFeatures(club.type, club.features));
+            setFeatCustom(true);
+          }
           setCoverUri(club.cover_url ?? null);
           setOriginalCover(club.cover_url ?? null);
         }
@@ -135,6 +158,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
           color: selectedColor,
           current_material: data.current_material?.trim() || null,
           description: data.description?.trim() || null,
+          features: featCustom ? feat : null,
         })
         .eq('id', clubId);
 
@@ -161,7 +185,7 @@ export default function EditClubScreen({ route, navigation }: Props) {
   function handleLeaveClub() {
     Alert.alert(
       'Sair do Clube',
-      'Tem certeza que deseja sair deste clube? Suas anotações privadas permanecerão salvas.',
+      t('club.leaveConfirm'),
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -407,6 +431,42 @@ export default function EditClubScreen({ route, navigation }: Props) {
               )}
             />
 
+            {/* Funcionalidades do clube */}
+            <View style={styles.sectionGap}>
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+                {t('club.features.title')}
+              </Text>
+              <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.body, fontSize: Typography.size.sm, lineHeight: 19, marginBottom: Spacing.xs }}>
+                {t('club.features.hint')}
+              </Text>
+              {FEATURE_KEYS.map((key) => (
+                <View key={key} style={[styles.featRow, { borderColor: colors.border }]}>
+                  <Ionicons name={FEATURE_ICONS[key] as any} size={20} color={colors.text} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: colors.text, fontFamily: Typography.fontFamily.bodyMedium, fontSize: Typography.size.md }}>
+                      {key === 'cycles' ? t(cyclesNameKey(currentType)) : t(`club.features.${key}`)}
+                    </Text>
+                    <Text style={{ color: colors.textSecondary, fontFamily: Typography.fontFamily.body, fontSize: Typography.size.xs, lineHeight: 16 }}>
+                      {t(`club.features.${key}.desc`)}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={feat[key]}
+                    onValueChange={(v) => toggleFeature(key, v)}
+                    trackColor={{ true: selectedColor, false: colors.border }}
+                    accessibilityLabel={t(`club.features.${key}`)}
+                  />
+                </View>
+              ))}
+              {featCustom ? (
+                <Pressable onPress={resetFeatures} accessibilityRole="button" style={{ paddingVertical: Spacing.sm, minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={{ color: selectedColor, fontFamily: Typography.fontFamily.bodyMedium, fontSize: Typography.size.sm }}>
+                    {t('club.features.reset', { type: currentType || '' })}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+
             {serverError && (
               <View
                 style={[
@@ -504,6 +564,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: Spacing.xl,
     gap: Spacing.lg,
+  },
+  featRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   sectionGap: {
     gap: Spacing.xs,

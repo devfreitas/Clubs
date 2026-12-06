@@ -14,6 +14,9 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../hooks/useTheme';
 import { supabase } from '../../lib/supabase';
+import { cacheGet, cacheSet } from '../../lib/cache';
+import EmptyState from '../../components/ui/EmptyState';
+import { useT } from '../../i18n';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import ScreenHeader from '../../components/ui/ScreenHeader';
 import type { AgendaStackParamList, ClubEvent, RsvpStatus } from '../../types';
@@ -44,6 +47,8 @@ export default function AgendaListScreen({ navigation }: Props) {
   const [events, setEvents] = useState<AgendaEventItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const t = useT();
 
   const loadAgenda = useCallback(async () => {
     try {
@@ -83,8 +88,13 @@ export default function AgendaListScreen({ navigation }: Props) {
       });
 
       setEvents(formatted);
+      setLoadFailed(false);
+      void cacheSet(`agenda.${currentUserId}.${tab}`, formatted);
     } catch (err) {
-      console.error('Erro ao carregar agenda:', err);
+      const { data: { session: s2 } } = await supabase.auth.getSession().catch(() => ({ data: { session: null } } as any));
+      const cached = s2?.user?.id ? await cacheGet<AgendaEventItem[]>(`agenda.${s2.user.id}.${tab}`) : null;
+      if (cached) setEvents(cached.value);
+      else setLoadFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -155,39 +165,24 @@ export default function AgendaListScreen({ navigation }: Props) {
 
   const renderEmptyState = () => {
     if (loading) return null;
-
+    if (loadFailed) {
+      return (
+        <EmptyState
+          icon="cloud-offline-outline"
+          tone="danger"
+          title={t('agenda.loadError')}
+          subtitle={t('common.errorHint')}
+          actionLabel={t('common.retry')}
+          onAction={() => { setLoadFailed(false); setLoading(true); void loadAgenda(); }}
+        />
+      );
+    }
     return (
-      <View
-        style={[
-          styles.emptyCard,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        <View
-          style={[
-            styles.emptyIconCircle,
-            { backgroundColor: `${colors.accent}15` },
-          ]}
-        >
-          <Ionicons
-            name={tab === 'upcoming' ? 'calendar-outline' : 'time-outline'}
-            size={36}
-            color={colors.accent}
-          />
-        </View>
-
-        <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          {tab === 'upcoming'
-            ? 'Nenhum encontro agendado'
-            : 'Nenhum encontro passado'}
-        </Text>
-
-        <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-          {tab === 'upcoming'
-            ? 'Quando um organizador marcar uma reunião em qualquer um dos seus clubes, ela aparecerá aqui.'
-            : 'O histórico dos encontros já realizados ficará salvo aqui.'}
-        </Text>
-      </View>
+      <EmptyState
+        icon={tab === 'upcoming' ? 'calendar-outline' : 'time-outline'}
+        title={tab === 'upcoming' ? t('agenda.emptyUpcoming') : t('agenda.emptyPast')}
+        subtitle={tab === 'upcoming' ? t('agenda.emptyUpcomingBody') : t('agenda.emptyPastBody')}
+      />
     );
   };
 

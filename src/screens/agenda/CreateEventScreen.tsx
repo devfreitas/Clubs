@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -20,6 +20,8 @@ import type { ClubsStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
+import { useT } from '../../i18n';
+import { Chip, displayName, rotationOrder } from '../../components/clubs/ClubUi';
 
 const schema = z.object({
   title: z
@@ -48,6 +50,49 @@ export default function CreateEventScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
   const { user } = useAuthStore();
   const [serverError, setServerError] = useState<string | null>(null);
+  const t = useT();
+  const [hostMembers, setHostMembers] = useState<
+    { user_id: string; label: string }[]
+  >([]);
+  const [hostId, setHostId] = useState<string | null>(null);
+  const [cycleId, setCycleId] = useState<string | null>(null);
+  const [linkCycle, setLinkCycle] = useState(true);
+  const [cycleTitle, setCycleTitle] = useState<string | null>(null);
+
+  // Rodízio: sugere quem anfitriou há mais tempo (ou nunca)
+  useEffect(() => {
+    (async () => {
+      const [{ data: ms }, { data: evs }, { data: cy }] = await Promise.all([
+        supabase
+          .from('club_members')
+          .select('user_id, joined_at, user:users(full_name, nickname)')
+          .eq('club_id', clubId),
+        supabase.from('events').select('host_id, date').eq('club_id', clubId).not('host_id', 'is', null),
+        supabase
+          .from('club_cycles')
+          .select('id, title')
+          .eq('club_id', clubId)
+          .eq('status', 'current')
+          .maybeSingle(),
+      ]);
+      const last: Record<string, string | undefined> = {};
+      (evs ?? []).forEach((e: any) => {
+        if (!last[e.host_id] || e.date > last[e.host_id]!) last[e.host_id] = e.date;
+      });
+      const list = ((ms as any[]) ?? []).map((m) => ({
+        user_id: m.user_id as string,
+        joined_at: m.joined_at as string,
+        user: Array.isArray(m.user) ? m.user[0] : m.user,
+      }));
+      const ordered = rotationOrder(list, last);
+      setHostMembers(
+        ordered.map((m: any) => ({ user_id: m.user_id, label: displayName(m.user) }))
+      );
+      setHostId(ordered[0]?.user_id ?? null);
+      setCycleId(cy?.id ?? null);
+      setCycleTitle(cy?.title ?? null);
+    })();
+  }, [clubId]);
 
   // Sugestão de data padrão: hoje + 7 dias
   const defaultDate = new Date();
@@ -91,6 +136,8 @@ export default function CreateEventScreen({ route, navigation }: Props) {
           location: data.location?.trim() || null,
           description: data.description?.trim() || null,
           created_by: user?.id,
+          host_id: hostId,
+          cycle_id: linkCycle ? cycleId : null,
         })
         .select('id')
         .single();
@@ -103,6 +150,17 @@ export default function CreateEventScreen({ route, navigation }: Props) {
           event_id: createdEvent.id,
           user_id: user.id,
           status: 'going',
+        });
+      }
+
+      // Aparece como cartão na conversa do clube (falha aqui não impede o encontro)
+      if (user && createdEvent) {
+        await supabase.from('messages').insert({
+          club_id: clubId,
+          user_id: user.id,
+          content: '',
+          kind: 'event',
+          ref_id: createdEvent.id,
         });
       }
 
@@ -229,6 +287,33 @@ export default function CreateEventScreen({ route, navigation }: Props) {
               />
             )}
           />
+
+          {hostMembers.length > 0 ? (
+            <View style={{ gap: Spacing.sm }}>
+              <Text style={{ color: colors.textSecondary, fontSize: Typography.size.sm, fontFamily: Typography.fontFamily.bodyMedium }}>
+                {t('club.event.hostPick')}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+                {hostMembers.map((m, i) => (
+                  <Chip
+                    key={m.user_id}
+                    label={i === 0 ? `${m.label} · ${t('club.event.hostTurn')}` : m.label}
+                    active={hostId === m.user_id}
+                    onPress={() => setHostId(hostId === m.user_id ? null : m.user_id)}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+          {cycleId ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, alignItems: 'center' }}>
+              <Chip
+                label={t('club.event.linkCycle', { title: cycleTitle ?? '' })}
+                active={linkCycle}
+                onPress={() => setLinkCycle(!linkCycle)}
+              />
+            </View>
+          ) : null}
 
           {serverError && (
             <View

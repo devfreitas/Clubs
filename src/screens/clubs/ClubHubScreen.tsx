@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import {
   View,
   Text,
@@ -34,8 +34,13 @@ import type {
   User,
 } from '../../types';
 import Avatar from '../../components/ui/Avatar';
+import ClubCycleSection from '../../components/clubs/ClubCycleSection';
+import { FloatingIconButton } from '../../components/ui/FloatingHeader';
+import { resolveFeatures } from '../../lib/clubFeatures';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useClubUnread } from '../../store/unreadStore';
+import { useT } from '../../i18n';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -79,6 +84,8 @@ export default function ClubHubScreen({ route, navigation }: Props) {
   const headerHeight = useHeaderHeight();
   const { clubId } = route.params;
   const { colors } = useTheme();
+  const chatUnread = useClubUnread(clubId);
+  const tr = useT();
   const { user } = useAuthStore();
 
   const [club, setClub] = useState<ClubWithMeta | null>(null);
@@ -90,6 +97,21 @@ export default function ClubHubScreen({ route, navigation }: Props) {
   const [myRsvp, setMyRsvp] = useState<RsvpStatus | null>(null);
   const [activePoll, setActivePoll] = useState<Poll | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const features = resolveFeatures(club?.type, club?.features);
+
+  // Engrenagem no cabeçalho (a área do cabeçalho captura o toque, então não pode ficar na capa)
+  useLayoutEffect(() => {
+    if (!club) return;
+    navigation.setOptions({
+      headerRight: () => (
+        <FloatingIconButton
+          icon="settings-outline"
+          label="Configurações do clube"
+          onPress={() => navigation.navigate('EditClub', { clubId: club.id })}
+        />
+      ),
+    });
+  }, [navigation, club?.id]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [rsvpLoading, setRsvpLoading] = useState(false);
@@ -105,11 +127,27 @@ export default function ClubHubScreen({ route, navigation }: Props) {
   }, []);
 
   // Edição rápida do material atual
+  const [hasCycle, setHasCycle] = useState(false);
   const [isEditingMaterial, setIsEditingMaterial] = useState(false);
   const [materialInput, setMaterialInput] = useState('');
   const [savingMaterial, setSavingMaterial] = useState(false);
 
+  // Cada clube tem seu próprio estado: ao trocar de clube, nada do anterior permanece
+  useEffect(() => {
+    setClub(null);
+    setLastMessage(null);
+    setNextEvent(null);
+    setMyRsvp(null);
+    setActivePoll(null);
+    setMemberPreview([]);
+    setHasCycle(false);
+    setLoading(true);
+  }, [clubId]);
+
+  const loadSeq = useRef(0);
   const loadClubData = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const stale = () => seq !== loadSeq.current;
     try {
       setLoadError(null);
       const {
@@ -145,12 +183,14 @@ export default function ClubHubScreen({ route, navigation }: Props) {
         created_by: clubData.created_by,
         created_at: clubData.created_at,
         current_material: clubData.current_material,
+        features: clubData.features ?? null,
         member_count:
           clubData.member_count?.[0]?.count ??
           clubData.club_members?.length ??
           1,
         my_role: myMembership?.role ?? 'member',
       };
+      if (stale()) return;
       setClub(formattedClub);
       setMemberPreview(
         // organizadores primeiro, depois o resto
@@ -192,22 +232,24 @@ export default function ClubHubScreen({ route, navigation }: Props) {
       // 2b. Última mensagem do chat (prévia no cartão de chat)
       const { data: lastMsg } = await supabase
         .from('messages')
-        .select('content, author:users (full_name, nickname)')
+        .select('content, author:users!messages_user_id_fkey (full_name, nickname)')
         .eq('club_id', clubId)
         .order('created_at', { ascending: false })
         .limit(1);
 
+      if (stale()) return;
       if (lastMsg && lastMsg.length > 0) {
         const m: any = lastMsg[0];
         const a = Array.isArray(m.author) ? m.author[0] : m.author;
         setLastMessage({
           author: (a?.nickname?.trim() || a?.full_name || 'Membro').split(' ')[0],
-          content: m.content,
+          content: m.content ?? '',
         });
       } else {
         setLastMessage(null);
       }
 
+      if (stale()) return;
       // 3. Votação ativa
       const { data: pollsData } = await supabase
         .from('polls')
@@ -446,19 +488,6 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               {club.name.trim().charAt(0).toUpperCase()}
             </Text>
           )}
-          <Pressable
-            onPress={() => navigation.navigate('EditClub', { clubId: club.id })}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Configurações do clube"
-            style={({ pressed }) => [
-              styles.gearBtn,
-              { marginTop: Math.max(headerHeight - 44 + 2, Spacing.md) },
-              { backgroundColor: colors.background, opacity: pressed ? 0.8 : 0.94 },
-            ]}
-          >
-            <Ionicons name="settings-outline" size={19} color={colors.text} />
-          </Pressable>
         </View>
 
         {/* ── Identidade ── */}
@@ -553,11 +582,25 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 {copiedCode ? 'Copiado!' : club.invite_code}
               </Text>
             </Pressable>
+
+            <Pressable
+              onPress={() => navigation.navigate('InviteShare', { clubId: club.id })}
+              accessibilityRole="button"
+              accessibilityLabel={tr('club.invite.btn')}
+              style={({ pressed }) => [
+                styles.codeBtn,
+                { borderColor: colors.border, opacity: pressed ? 0.75 : 1, minHeight: 36, paddingHorizontal: Spacing.sm, justifyContent: 'center' },
+              ]}
+            >
+              <Ionicons name="qr-code-outline" size={18} color={colors.text} />
+            </Pressable>
           </View>
         </View>
 
         <View style={styles.body}>
           {/* ── Próximo encontro ── */}
+          {features.events ? (
+            <>
           <View
             style={[
               styles.card,
@@ -686,8 +729,12 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               <Ionicons name="arrow-forward" size={14} color={colors.textSecondary} />
             </Pressable>
           </View>
+            </>
+          ) : null}
 
           {/* ── Chat ── */}
+          {features.chat ? (
+            <>
           <Pressable
             onPress={() => navigation.navigate('ClubChat', { clubId: club.id })}
             accessibilityRole="button"
@@ -704,18 +751,38 @@ export default function ClubHubScreen({ route, navigation }: Props) {
               <Text style={[styles.chatTitle, { color: onClub }]}>Conversa do clube</Text>
               <Text numberOfLines={1} style={[styles.chatSub, { color: onClub }]}>
                 {lastMessage
-                  ? `${lastMessage.author}: ${lastMessage.content.replace(/^> [^\n]+\n\n/, '')}`
+                  ? `${lastMessage.author}: ${lastMessage.content.replace(/^> [^\n]+\n\n/, '') || '📷'}`
                   : 'Comece a conversa com o grupo'}
               </Text>
             </View>
+            {chatUnread > 0 ? (
+              <View style={[styles.chatBadge, { backgroundColor: onClub }]}>
+                <Text style={[styles.chatBadgeText, { color: clubColor }]}>
+                  {chatUnread > 99 ? '99+' : chatUnread}
+                </Text>
+              </View>
+            ) : null}
             <Ionicons name="chevron-forward" size={20} color={onClub} />
           </Pressable>
+            </>
+          ) : null}
 
-          {/* ── Em pauta ── */}
+          {/* ── Ciclo atual + atalhos ── */}
+          {features.cycles ? (
+            <ClubCycleSection
+              clubId={club.id}
+              color={clubColor}
+              navigation={navigation}
+              onLoaded={setHasCycle}
+            />
+          ) : null}
+
+          {/* ── Em pauta (só aparece enquanto não há ciclo) ── */}
           <View
             style={[
               styles.card,
               { backgroundColor: colors.surface, borderColor: colors.border },
+              hasCycle && { display: 'none' },
             ]}
           >
             <View style={styles.cardHeader}>
@@ -793,7 +860,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
           </View>
 
           {/* ── Atalhos ── */}
+          {features.notes || features.polls ? (
           <View style={styles.tiles}>
+            {features.notes ? (
             <Pressable
               onPress={() =>
                 // As anotações moram no Perfil; abre já filtrado por este clube.
@@ -819,7 +888,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 Suas notas sobre este clube
               </Text>
             </Pressable>
+            ) : null}
 
+            {features.polls ? (
             <Pressable
               onPress={() => navigation.navigate('PollsList', { clubId: club.id })}
               accessibilityRole="button"
@@ -844,7 +915,9 @@ export default function ClubHubScreen({ route, navigation }: Props) {
                 {activePoll ? activePoll.question : 'Decidam juntos o próximo tema'}
               </Text>
             </Pressable>
+            ) : null}
           </View>
+          ) : null}
         </View>
       </ScrollView>
     </View>
@@ -944,7 +1017,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.md,
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     marginTop: Spacing.xs,
   },
   membersBtn: {
@@ -1082,6 +1156,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chatText: { flex: 1, gap: 2 },
+  chatBadge: {
+    minWidth: 24,
+    height: 24,
+    paddingHorizontal: 7,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatBadgeText: { fontSize: Typography.size.xs, fontFamily: Typography.fontFamily.bodyBold },
   chatTitle: {
     fontSize: Typography.size.lg,
     fontFamily: Typography.fontFamily.display,

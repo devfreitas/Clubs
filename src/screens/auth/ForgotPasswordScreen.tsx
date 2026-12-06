@@ -8,6 +8,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../hooks/useTheme';
 import { supabase } from '../../lib/supabase';
+import { resetPasswordUrl } from '../../lib/authLinks';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { AuthStackParamList } from '../../types';
 import Input from '../../components/ui/Input';
@@ -42,7 +43,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     setAuthError(null);
     const { error } = await supabase.auth.resetPasswordForEmail(
       data.email.trim(),
-      { redirectTo: 'clubes://reset-password' }
+      { redirectTo: resetPasswordUrl() }
     );
 
     if (error) {

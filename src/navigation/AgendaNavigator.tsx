@@ -6,6 +6,8 @@ import { getFloatingStackScreenOptions } from './headerOptions';
 
 import AgendaListScreen from '../screens/agenda/AgendaListScreen';
 import EventDetailScreen from '../screens/agenda/EventDetailScreen';
+import EventAgendaScreen from '../screens/agenda/EventAgendaScreen';
+import EventMinutesScreen from '../screens/agenda/EventMinutesScreen';
 import MemberProfileScreen from '../screens/clubs/MemberProfileScreen';
 
 const Stack = createNativeStackNavigator<AgendaStackParamList>();
@@ -26,6 +28,16 @@ export default function AgendaNavigator() {
         name="EventDetail"
         component={EventDetailScreen}
         options={{ title: 'Encontro' }}
+      />
+      <Stack.Screen
+        name="EventAgenda"
+        component={EventAgendaScreen as any}
+        options={{ title: 'Pauta' }}
+      />
+      <Stack.Screen
+        name="EventMinutes"
+        component={EventMinutesScreen as any}
+        options={{ title: 'Ata' }}
       />
       <Stack.Screen
         name="MemberProfile"

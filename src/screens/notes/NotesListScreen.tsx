@@ -20,6 +20,9 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
+import { cacheGet, cacheSet } from '../../lib/cache';
+import EmptyState from '../../components/ui/EmptyState';
+import { useT } from '../../i18n';
 import { Typography, Spacing, Radius, Shadow } from '../../constants/theme';
 import type { ProfileStackParamList, Note } from '../../types';
 import { useClubsStore } from '../../store/clubsStore';
@@ -54,6 +57,8 @@ export default function NotesListScreen({ route, navigation }: Props) {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const t = useT();
 
   const loadNotes = useCallback(async () => {
     if (!user) return;
@@ -66,8 +71,13 @@ export default function NotesListScreen({ route, navigation }: Props) {
 
       if (error) throw error;
       setNotes((data as Note[]) || []);
+      setLoadFailed(false);
+      void cacheSet(`notes.${user.id}`, data || []);
     } catch (err) {
-      console.error('Erro ao carregar anotações:', err);
+      // Sem internet: mostra a última cópia salva neste aparelho
+      const cached = await cacheGet<Note[]>(`notes.${user.id}`);
+      if (cached) setNotes(cached.value);
+      else setLoadFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -218,27 +228,33 @@ export default function NotesListScreen({ route, navigation }: Props) {
 
   const renderEmptyState = () => {
     if (loading) return null;
+    if (loadFailed) {
+      return (
+        <EmptyState
+          icon="cloud-offline-outline"
+          tone="danger"
+          title={t('notes.loadError')}
+          subtitle={t('common.errorHint')}
+          actionLabel={t('common.retry')}
+          onAction={() => { setLoadFailed(false); setLoading(true); void loadNotes(); }}
+        />
+      );
+    }
     const noNotesAtAll = notes.length === 0;
     return (
-      <View style={styles.empty}>
-        <View
-          style={[styles.emptyIcon, { backgroundColor: colors.accentMuted }]}
-        >
-          <Ionicons name="document-text-outline" size={32} color={colors.accent} />
-        </View>
-        <Text style={[styles.emptyTitle, { color: colors.text }]}>
-          {noNotesAtAll ? 'Seu caderno está vazio' : 'Nada por aqui'}
-        </Text>
-        <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-          {noNotesAtAll
-            ? 'Anote reflexões, citações e pautas. Só você vê, e dá para ligar cada nota a um clube.'
+      <EmptyState
+        icon="document-text-outline"
+        title={noNotesAtAll ? t('notes.emptyTitle') : 'Nada por aqui'}
+        subtitle={
+          noNotesAtAll
+            ? t('notes.emptyBody')
             : activeClub
             ? `Você ainda não tem anotações em ${activeClub.name}.`
             : normalizedQuery
             ? 'Nenhuma anotação corresponde à busca.'
-            : 'Nenhuma anotação neste filtro.'}
-        </Text>
-      </View>
+            : 'Nenhuma anotação neste filtro.'
+        }
+      />
     );
   };
 

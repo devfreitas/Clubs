@@ -20,6 +20,8 @@ import {
 import { useAuthStore } from './src/store/authStore';
 import { ThemeProvider, useTheme } from './src/hooks/useTheme';
 import RootNavigator from './src/navigation/RootNavigator';
+import OfflineBanner from './src/components/ui/OfflineBanner';
+import ErrorBoundary from './src/components/ui/ErrorBoundary';
 import IntroAnimation from './src/components/ui/IntroAnimation';
 import { markIntroSeen, readIntroMode } from './src/lib/introSeen';
 import appConfig from './app.json';
@@ -27,6 +29,9 @@ import appConfig from './app.json';
 const APP_VERSION = appConfig.expo.version;
 import { supabase } from './src/lib/supabase';
 import { USER_PUBLIC_COLUMNS } from './src/lib/userColumns';
+import { navigationRef } from './src/navigation/navigationRef';
+import { startLinkListener, consumePendingJoin } from './src/lib/authLinks';
+import { useLangStore } from './src/i18n';
 
 // Mantém o splash visível enquanto as fontes carregam
 SplashScreen.preventAutoHideAsync();
@@ -68,23 +73,40 @@ function AppContent() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user) {
-        const { data: profile } = await supabase
-          .from('users')
-          .select(USER_PUBLIC_COLUMNS)
-          .eq('id', session.user.id)
-          .single();
-        setUser(
-          profile ? { ...profile, email: session.user.email } : null
-        );
-      } else {
-        setUser(null);
-      }
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Sem await de chamadas ao Supabase dentro do callback (pode travar a sessão).
+      setTimeout(async () => {
+        if (session?.user) {
+          const { data: profile } = await supabase
+            .from('users')
+            .select(USER_PUBLIC_COLUMNS)
+            .eq('id', session.user.id)
+            .single();
+          setUser(
+            profile ? { ...profile, email: session.user.email } : null
+          );
+        } else {
+          setUser(null);
+        }
+      }, 0);
     });
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // Idioma salvo e links de convite
+  useEffect(() => {
+    void useLangStore.getState().hydrate();
+    return startLinkListener();
+  }, []);
+
+  // Depois do login: abre o convite que chegou antes de entrar
+  const userId = useAuthStore((st) => st.user?.id);
+  useEffect(() => {
+    if (!userId) return;
+    const timer = setTimeout(() => consumePendingJoin(), 600);
+    return () => clearTimeout(timer);
+  }, [userId]);
 
   // Não renderiza nada enquanto as fontes não estiverem prontas
   if (!fontsLoaded) return null;
@@ -92,6 +114,8 @@ function AppContent() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
     <NavigationContainer
+      ref={navigationRef}
+      onReady={() => consumePendingJoin()}
       theme={{
         dark: isDark,
         colors: {
@@ -111,7 +135,10 @@ function AppContent() {
       }}
     >
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <RootNavigator />
+      <ErrorBoundary>
+        <RootNavigator />
+      </ErrorBoundary>
+      <OfflineBanner />
     </NavigationContainer>
     {showIntro && introMode ? (
       <IntroAnimation

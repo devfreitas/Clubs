@@ -29,6 +29,7 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../hooks/useTheme';
+import { useT } from '../../i18n';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
@@ -83,6 +84,34 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
   useEffect(() => { titleRef.current = title; }, [title]);
 
   const [pinned, setPinned] = useState(false);
+  const tr = useT();
+  const [shared, setShared] = useState(false);
+  const sharedRef = useRef(false);
+  const [cycleId, setCycleId] = useState<string | null>(null);
+  const cycleRef = useRef<string | null>(null);
+  const [currentCycle, setCurrentCycle] = useState<{ id: string; title: string } | null>(null);
+  // Veio de um ciclo ("Anotar sobre este ciclo"): já nasce vinculada a ele
+  useEffect(() => {
+    const cid = route.params.cycleId;
+    if (cid && !initialNoteId) {
+      cycleRef.current = cid;
+      setCycleId(cid);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!noteClubId) {
+      setCurrentCycle(null);
+      return;
+    }
+    supabase
+      .from('club_cycles')
+      .select('id, title')
+      .eq('club_id', noteClubId)
+      .eq('status', 'current')
+      .maybeSingle()
+      .then(({ data }) => setCurrentCycle(data ?? null));
+  }, [noteClubId]);
   const pinnedRef = useRef(pinned);
   useEffect(() => { pinnedRef.current = pinned; }, [pinned]);
 
@@ -276,6 +305,8 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             .from('user_notes')
             .insert({
               club_id: noteClubRef.current,
+              shared: noteClubRef.current ? sharedRef.current : false,
+              cycle_id: noteClubRef.current ? cycleRef.current : null,
               user_id: user.id,
               title: noteTitle.trim() || 'Sem título',
               content: contentJson,
@@ -302,6 +333,8 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             content: contentJson,
             stickies: stickiesRef.current,
             club_id: noteClubRef.current,
+            shared: noteClubRef.current ? sharedRef.current : false,
+            cycle_id: noteClubRef.current ? cycleRef.current : null,
             pinned: pinnedRef.current,
             updated_at: nowIso,
           })
@@ -351,6 +384,10 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
           setPinned(Boolean(noteToLoad.pinned));
           setStickies(noteToLoad.stickies ?? []);
           setNoteClubId(noteToLoad.club_id ?? null);
+          setShared(Boolean(noteToLoad.shared));
+          sharedRef.current = Boolean(noteToLoad.shared);
+          setCycleId(noteToLoad.cycle_id ?? null);
+          cycleRef.current = noteToLoad.cycle_id ?? null;
           setUpdatedAt(noteToLoad.updated_at);
           if (noteToLoad.content) {
             setStats(noteStats(noteToLoad.content));
@@ -827,6 +864,64 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
               ) : null}
             </View>
 
+            {noteClubId ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm }}>
+                <Pressable
+                  onPress={() => {
+                    const next = !sharedRef.current;
+                    sharedRef.current = next;
+                    setShared(next);
+                    triggerAutoSave();
+                  }}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: shared }}
+                  style={[
+                    styles.materialChip,
+                    { backgroundColor: shared ? colors.accent : colors.accentMuted },
+                  ]}
+                >
+                  <Ionicons
+                    name={shared ? 'people' : 'lock-closed-outline'}
+                    size={13}
+                    color={shared ? colors.onAccent : colors.accent}
+                  />
+                  <Text
+                    style={[styles.materialChipText, { color: shared ? colors.onAccent : colors.accent }]}
+                  >
+                    {shared ? tr('club.note.shared') : tr('club.note.private')}
+                  </Text>
+                </Pressable>
+                {currentCycle ? (
+                  <Pressable
+                    onPress={() => {
+                      const next = cycleRef.current ? null : currentCycle.id;
+                      cycleRef.current = next;
+                      setCycleId(next);
+                      triggerAutoSave();
+                    }}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: !!cycleId }}
+                    style={[
+                      styles.materialChip,
+                      { backgroundColor: cycleId ? colors.accent : colors.accentMuted },
+                    ]}
+                  >
+                    <Ionicons
+                      name="book-outline"
+                      size={13}
+                      color={cycleId ? colors.onAccent : colors.accent}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.materialChipText, { color: cycleId ? colors.onAccent : colors.accent, maxWidth: 200 }]}
+                    >
+                      {tr('club.note.cycle', { title: currentCycle.title })}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+
             {noteClub?.current_material && !title.trim() ? (
               <Pressable
                 onPress={() => {
@@ -904,6 +999,13 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
             onSelect={(id) => {
               setNoteClubId(id);
               noteClubRef.current = id;
+              // trocar de clube desfaz o vínculo ao ciclo do clube anterior
+              cycleRef.current = null;
+              setCycleId(null);
+              if (!id) {
+                sharedRef.current = false;
+                setShared(false);
+              }
               setPickerOpen(false);
               triggerAutoSave();
             }}

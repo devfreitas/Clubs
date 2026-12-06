@@ -16,6 +16,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
+import { useClubFeatures } from '../../hooks/useClubFeatures';
 import { supabase } from '../../lib/supabase';
 import { addEventToDeviceCalendar } from '../../lib/calendar';
 import { readableOn } from '../../lib/colorUtils';
@@ -28,6 +29,7 @@ import type {
 } from '../../types';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
 import { useHeaderInset } from '../../hooks/useHeaderInset';
+import { useT } from '../../i18n';
 
 interface MemberRsvp {
   status: RsvpStatus;
@@ -42,6 +44,11 @@ export default function EventDetailScreen({ route, navigation }: Props) {
   const { eventId, clubId } = route.params;
   const { colors } = useTheme();
   const { user } = useAuthStore();
+  const t = useT();
+  const features = useClubFeatures(clubId);
+  const [hostName, setHostName] = useState<string | null>(null);
+  const [agendaCount, setAgendaCount] = useState(0);
+  const [hasMinutes, setHasMinutes] = useState(false);
 
   const [event, setEvent] = useState<ClubEvent | null>(null);
   const [clubName, setClubName] = useState<string>('');
@@ -82,6 +89,28 @@ export default function EventDetailScreen({ route, navigation }: Props) {
 
         setIsAdmin(memberData?.role === 'admin' || eventData.created_by === user.id);
       }
+
+      // 2b. Anfitrião, pauta e ata
+      if ((eventData as any).host_id) {
+        const { data: host } = await supabase
+          .from('users')
+          .select('full_name, nickname')
+          .eq('id', (eventData as any).host_id)
+          .single();
+        setHostName(host?.nickname || host?.full_name || null);
+      } else setHostName(null);
+      const { count: ag } = await supabase
+        .from('event_agenda')
+        .select('id', { count: 'exact', head: true })
+        .eq('event_id', eventId)
+        .eq('approved', true);
+      setAgendaCount(ag ?? 0);
+      const { data: mi } = await supabase
+        .from('event_minutes')
+        .select('event_id')
+        .eq('event_id', eventId)
+        .maybeSingle();
+      setHasMinutes(!!mi);
 
       // 3. RSVPs do evento
       const { data: rsvpsData } = await supabase
@@ -299,6 +328,44 @@ export default function EventDetailScreen({ route, navigation }: Props) {
               Adicionar ao calendário
             </Text>
           </Pressable>
+
+          {/* Anfitrião, pauta e ata */}
+          {hostName ? (
+            <View style={styles.detailRow}>
+              <Ionicons name="home-outline" size={18} color={colors.textSecondary} />
+              <Text style={[styles.detailValue, { color: colors.text }]}>
+                {t('club.event.host', { name: hostName })}
+              </Text>
+            </View>
+          ) : null}
+          {features.agenda ? (
+          <>
+          <Pressable
+            onPress={() => navigation.navigate('EventAgenda', { eventId, clubId })}
+            accessibilityRole="button"
+            style={[styles.descBox, { backgroundColor: colors.surfaceElevated, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }]}
+          >
+            <Ionicons name="list-outline" size={20} color={clubColor} />
+            <Text style={[styles.detailValue, { color: colors.text, flex: 1 }]}>
+              {agendaCount > 0 ? t('club.event.agendaN', { n: agendaCount }) : t('club.event.agenda')}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+          </Pressable>
+          {hasMinutes || isAdmin ? (
+            <Pressable
+              onPress={() => navigation.navigate('EventMinutes', { eventId, clubId })}
+              accessibilityRole="button"
+              style={[styles.descBox, { backgroundColor: colors.surfaceElevated, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }]}
+            >
+              <Ionicons name="document-text-outline" size={20} color={clubColor} />
+              <Text style={[styles.detailValue, { color: colors.text, flex: 1 }]}>
+                {hasMinutes ? t('club.event.minutes') : t('club.event.minutesCreate')}
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
+          </>
+          ) : null}
 
           {/* Pauta / Descrição */}
           {event.description ? (

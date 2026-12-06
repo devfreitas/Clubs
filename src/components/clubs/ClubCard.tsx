@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubWithMeta } from '../../types';
+import { useClubUnread } from '../../store/unreadStore';
+import { useT } from '../../i18n';
 
 interface ClubCardProps {
   club: ClubWithMeta;
@@ -25,6 +27,8 @@ export function iconForClubType(type?: string): IconName {
 
 export default function ClubCard({ club, onPress }: ClubCardProps) {
   const { colors } = useTheme();
+  const t = useT();
+  const unread = useClubUnread(club.id);
   const accentColor = club.color || colors.accent;
   const [coverFailed, setCoverFailed] = React.useState(false);
   const showCover = !!club.cover_url && !coverFailed;
@@ -33,7 +37,11 @@ export default function ClubCard({ club, onPress }: ClubCardProps) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Abrir clube ${club.name}`}
+      accessibilityLabel={
+        unread > 0
+          ? `Abrir clube ${club.name}, ${t('chat.unreadA11y', { n: unread })}`
+          : `Abrir clube ${club.name}`
+      }
       style={({ pressed }) => [
         styles.card,
         {
@@ -75,6 +83,16 @@ export default function ClubCard({ club, onPress }: ClubCardProps) {
             </Text>
           </View>
 
+          <View style={styles.badgeGroup}>
+          {unread > 0 ? (
+            <View style={[styles.unreadBadge, { backgroundColor: colors.accent }]}>
+              <Ionicons name="chatbubble" size={10} color={colors.onAccent} />
+              <Text style={[styles.unreadText, { color: colors.onAccent }]}>
+                {unread > 99 ? '99+' : unread}
+              </Text>
+            </View>
+          ) : null}
+
           {club.my_role === 'admin' && (
             <View
               style={[
@@ -88,6 +106,7 @@ export default function ClubCard({ club, onPress }: ClubCardProps) {
               </Text>
             </View>
           )}
+          </View>
         </View>
 
         {/* Filete com a cor do clube */}
@@ -166,6 +185,19 @@ const styles = StyleSheet.create({
     fontSize: Typography.size.xs - 1,
     fontFamily: Typography.fontFamily.bodyBold,
     letterSpacing: 0.6,
+  },
+  badgeGroup: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  unreadBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.sm,
+    height: 24,
+    borderRadius: Radius.full,
+  },
+  unreadText: {
+    fontSize: Typography.size.xs,
+    fontFamily: Typography.fontFamily.bodyBold,
   },
   colorLine: {
     position: 'absolute',

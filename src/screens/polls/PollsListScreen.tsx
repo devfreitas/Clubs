@@ -14,12 +14,14 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
+import { useClubFeatures } from '../../hooks/useClubFeatures';
 import { supabase } from '../../lib/supabase';
 import { Typography, Spacing, Radius } from '../../constants/theme';
 import type { ClubsStackParamList, Poll } from '../../types';
 import Button from '../../components/ui/Button';
 import { useTabBarInset } from '../../hooks/useTabBarInset';
 import { useHeaderInset } from '../../hooks/useHeaderInset';
+import { useT } from '../../i18n';
 
 interface PollWithMeta extends Poll {
   votes_count: number;
@@ -31,7 +33,9 @@ export default function PollsListScreen({ route, navigation }: Props) {
   const tabInset = useTabBarInset();
   const topInset = useHeaderInset();
   const { clubId } = route.params;
+  const features = useClubFeatures(clubId);
   const { colors } = useTheme();
+  const t = useT();
   const { user } = useAuthStore();
 
   const [polls, setPolls] = useState<PollWithMeta[]>([]);
@@ -176,6 +180,7 @@ export default function PollsListScreen({ route, navigation }: Props) {
           />
         }
         ListHeaderComponent={
+          <>
           <View style={styles.header}>
             <View>
               <Text
@@ -204,6 +209,30 @@ export default function PollsListScreen({ route, navigation }: Props) {
               </Pressable>
             )}
           </View>
+          {features.cycles ? (
+          <Pressable
+            onPress={() => navigation.navigate('Suggestions', { clubId })}
+            accessibilityRole="button"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: Spacing.sm,
+              padding: Spacing.md,
+              marginBottom: Spacing.md,
+              borderRadius: Radius.lg,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <Ionicons name="bulb-outline" size={20} color={clubColor} />
+            <Text style={{ flex: 1, color: colors.text, fontFamily: Typography.fontFamily.bodyMedium, fontSize: Typography.size.md }}>
+              {t('club.sug.shortcut')}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+          </Pressable>
+          ) : null}
+          </>
         }
         renderItem={({ item }) => {
           const isClosed = item.is_closed;
