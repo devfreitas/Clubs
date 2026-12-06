@@ -12,7 +12,8 @@
         "light": "./assets/icon-light.png",
         "dark": "./assets/icon-dark.png",
         "tinted": "./assets/icon-tinted.png"
-      }
+      },
+      "infoPlist": {}
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +23,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.dev.freitas.Clubes",
+      "package": "com.dev.cenaculum",
       "intentFilters": [
         {
           "action": "VIEW",
@@ -37,6 +38,11 @@
             "DEFAULT"
           ]
         }
+      ],
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
       ]
     },
     "web": {
@@ -81,6 +87,11 @@
       ],
       "expo-localization"
     ],
-    "scheme": "cenaculum"
+    "scheme": "cenaculum",
+    "extra": {
+      "eas": {
+        "projectId": "4c9d340b-ca61-4266-9195-d2d515b18f23"
+      }
+    }
   }
 }
