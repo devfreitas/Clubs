@@ -138,6 +138,8 @@ Encontrou algum bug, comportamento inesperado ou tem uma ideia para melhorar o C
 - **Bugs:** Abra uma **Issue** descrevendo o problema, os passos para reproduzir, o comportamento esperado e, se possível, capturas de tela ou logs.
 - **Sugestões:** Abra uma **Issue** com a proposta de melhoria ou nova funcionalidade para discutirmos antes da implementação.
 
+### Teste o apk com a gente!
+[Link de convite (Firebase)](https://appdistribution.firebase.dev/i/66c7c7e11289edab)
 
 ## Licença
 
