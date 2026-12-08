@@ -4,14 +4,13 @@
 
 <h1 align="center">Cenaculum</h1>
 
-<p align="center">
+<!-- <p align="center">
   <img src="https://img.shields.io/badge/Expo-SDK%2058-4E5A52?style=for-the-badge&logo=expo&logoColor=E7DED6&labelColor=2F2C2A" alt="Expo SDK 58" />
   <img src="https://img.shields.io/badge/React%20Native-0.88-4E5A52?style=for-the-badge&logo=react&logoColor=E7DED6&labelColor=2F2C2A" alt="React Native 0.88" />
   <img src="https://img.shields.io/badge/TypeScript-6.0-4E5A52?style=for-the-badge&logo=typescript&logoColor=E7DED6&labelColor=2F2C2A" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Supabase-Backend-4E5A52?style=for-the-badge&logo=supabase&logoColor=E7DED6&labelColor=2F2C2A" alt="Supabase" />
   <img src="https://img.shields.io/badge/License-MIT-C8BBAF?style=for-the-badge&labelColor=2F2C2A" alt="License" />
-</p>
-
+</p> -->
 
 ## Cenaculum
 
