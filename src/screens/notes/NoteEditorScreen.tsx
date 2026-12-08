@@ -717,7 +717,7 @@ export default function NoteEditorScreen({ route, navigation }: Props) {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       {/* ── Barra superior: fechar · estado · post-it · menu ── */}
       <View

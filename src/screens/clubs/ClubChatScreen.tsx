@@ -5,6 +5,7 @@ import {
   StyleSheet,
   FlatList,
   TextInput,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -81,7 +82,13 @@ export default function ClubChatScreen({ route, navigation }: Props) {
   const user = useAuthStore((s) => s.user);
   const insets = useSafeAreaInsets();
   const topInset = useHeaderInset();
-  const composerBottom = Math.max(insets.bottom, Spacing.sm);
+  const [kbOpen, setKbOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKbOpen(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKbOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  const composerBottom = kbOpen ? Spacing.sm : Math.max(insets.bottom, Spacing.sm);
 
   const [messages, setMessages] = useState<ClubMessage[]>([]);
   const [reactions, setReactions] = useState<Record<string, MessageReaction[]>>({});
@@ -688,7 +695,7 @@ export default function ClubChatScreen({ route, navigation }: Props) {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       keyboardVerticalOffset={0}
     >
       <FlatList

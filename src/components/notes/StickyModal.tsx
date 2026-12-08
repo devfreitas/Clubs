@@ -59,7 +59,7 @@ function StickyModalContent({
   return (
     <KeyboardAvoidingView
       style={styles.backdrop}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       <View style={[styles.sheet, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
