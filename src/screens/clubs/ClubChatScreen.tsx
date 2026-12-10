@@ -960,7 +960,6 @@ const styles = StyleSheet.create({
   centerContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl },
   listContent: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md },
   emptyContainer: {
-    transform: [{ scaleY: -1 }],
     alignItems: 'center',
     padding: Spacing['2xl'],
     marginTop: Spacing['2xl'],

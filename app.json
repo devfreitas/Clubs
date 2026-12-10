@@ -12,8 +12,7 @@
         "light": "./assets/icon-light.png",
         "dark": "./assets/icon-dark.png",
         "tinted": "./assets/icon-tinted.png"
-      },
-      "infoPlist": {}
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -38,11 +37,6 @@
             "DEFAULT"
           ]
         }
-      ],
-      "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR"
       ]
     },
     "web": {
@@ -87,11 +81,6 @@
       ],
       "expo-localization"
     ],
-    "scheme": "cenaculum",
-    "extra": {
-      "eas": {
-        "projectId": "4c9d340b-ca61-4266-9195-d2d515b18f23"
-      }
-    }
+    "scheme": "cenaculum"
   }
 }
