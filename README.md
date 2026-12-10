@@ -12,8 +12,6 @@
   <img src="https://img.shields.io/badge/License-MIT-C8BBAF?style=for-the-badge&labelColor=2F2C2A" alt="License" />
 </p> -->
 
-## Cenaculum
-
 Do latim ***cenaculum***, o termo designava originalmente a sala de jantar ou o aposento superior das casas romanas onde amigos e convidados se reuniam à mesa para compartilhar refeições, conversas e ideias.
 
 É exatamente esse espírito de encontro, proximidade e troca genuína que o **Cenaculum** traz para o mundo digital. Um espaço dedicado e acolhedor para gerenciar todo o ciclo de vida de um clube temático, desde a escolha democrática do tema até o debate, registro de anotações e organização do encontro presencial ou virtual.
